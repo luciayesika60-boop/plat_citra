@@ -1,0 +1,8 @@
+Karakter 1: N  (korelasi = 0.805)
+Karakter 2: 1  (korelasi = 0.883)
+Karakter 3: 2  (korelasi = 0.878)
+Karakter 4: 3  (korelasi = 0.912)
+Karakter 5: 4  (korelasi = 0.927)
+Karakter 6: V  (korelasi = 0.918)
+Karakter 7: A  (korelasi = 0.832)
+Plat terdeteksi: N1234VA

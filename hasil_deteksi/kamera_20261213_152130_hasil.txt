@@ -1,0 +1,8 @@
+Karakter 1: H  (korelasi = 0.877)
+Karakter 2: 4  (korelasi = 0.492)
+Karakter 3: 4  (korelasi = 0.503)
+Karakter 4: 4  (korelasi = 0.589)
+Karakter 5: N  (korelasi = 0.629)
+Karakter 6: D  (korelasi = 0.619)
+Karakter 7: X  (korelasi = 0.505)
+Plat terdeteksi: H444NDX

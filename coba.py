@@ -1,257 +1,308 @@
-"""
-Pendeteksian plat nomor dengan template matching (Python + OpenCV)
-
-Install  : pip install opencv-python numpy
-Cek      : python plat_nomor.py cek
-Template : python plat_nomor.py buat foto.jpg Z2093BV
-Baca     : python plat_nomor.py baca foto_lain.jpg
-Kamera   : python plat_nomor.py kamera        (atau: kamera 1)
-"""
-import glob
-import os
-import sys
-
+"""Pengenalan plat nomor dengan template matching (tahapan Sarief dkk., 2019)."""
+from pathlib import Path
+import csv
+import shutil
+import time
+from collections import Counter, deque
 import cv2
 import numpy as np
 
-FOLDER = r"D:\Kuliah Maody\Semester 5\pemroresan citra\Citra UAS\plat_citra\dataset"
-BALIK = None                    # None = otomatis; True/False = paksa balik warna template
-LEBAR, TINGGI = 24, 42          # ukuran karakter 42x24 (tinggi x lebar)
+root = Path(__file__).parent
+base = root / "dataset"
+out = root / "hasil_template"
+
+TINGGI = 150          # tinggi citra setelah diseragamkan
+UKURAN = (24, 42)     # (lebar, tinggi) karakter, paper: 42 x 24
+BATAS_SKOR = 0.45     # batas rata-rata korelasi untuk "terlihat"
 
 
-def binerisasi(gray):
-    """Otsu; hasilnya selalu karakter putih di latar hitam."""
+def cari_karakter(biner):
+    """Hapus objek bukan karakter, beri label, ambil baris nomor utama."""
+    H, W = biner.shape
+    _, peta, stats, _ = cv2.connectedComponentsWithStats(biner)
+    kand = [(x, y, w, h, i) for i, (x, y, w, h, a) in enumerate(stats)
+            if i > 0 and 0.25 * H < h < 0.9 * H and 0.012 * W < w < 0.2 * W
+            and a > 0.15 * w * h]
+    if not kand:
+        return peta, []
+    # baris utama = karakter paling tinggi (masa berlaku lebih kecil, terbuang)
+    acuan = max(kand, key=lambda k: sum(0.8 * k[3] < j[3] < 1.2 * k[3] for j in kand) * k[3])
+    tengah = acuan[1] + acuan[3] / 2
+    baris = [k for k in kand if 0.75 * acuan[3] < k[3] < 1.25 * acuan[3]
+             and abs(k[1] + k[3] / 2 - tengah) < 0.35 * acuan[3]]
+    return peta, sorted(baris)
+
+
+def normalisasi(c):
+    """Samakan ukuran karakter tanpa membuat '1' atau 'I' menjadi gepeng."""
+    h, w = c.shape
+    lebar = max(w, round(h * UKURAN[0] / UKURAN[1]))
+    kanvas = np.zeros((h, lebar), np.uint8)
+    kiri = (lebar - w) // 2
+    kanvas[:, kiri:kiri + w] = c
+    return cv2.resize(kanvas, UKURAN)
+
+
+def praproses(img):
+    img = cv2.resize(img, (max(1, round(img.shape[1] * TINGGI / img.shape[0])), TINGGI))
+    gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)                      # grayscaling
     blur = cv2.GaussianBlur(gray, (3, 3), 0)
-    _, biner = cv2.threshold(blur, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
-    if np.mean(biner) > 127:    # plat putih tulisan hitam -> dibalik
-        biner = cv2.bitwise_not(biner)
-    return biner
+    _, biner = cv2.threshold(blur, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)  # binerisasi
+    # coba plat hitam maupun putih, pilih yang karakternya paling banyak
+    pilihan = []
+    for b in (biner, cv2.bitwise_not(biner)):
+        peta, kotak = cari_karakter(b)
+        jumlah = len(kotak) if len(kotak) <= 9 else 0
+        pilihan.append((jumlah, -(b > 0).mean(), b, peta, kotak))
+    _, _, biner, peta, kotak = max(pilihan, key=lambda p: p[:2])
+
+    # cropping area nomor: hanya atas-bawah, lebar plat tetap utuh
+    y1, y2, x1, x2 = 0, TINGGI, 0, img.shape[1]
+    if len(kotak) >= 4:        # kalau karakter terdeteksi sedikit, jangan dipotong
+        margin = int(np.median([k[3] for k in kotak]) * 0.3)
+        y1 = max(0, min(k[1] for k in kotak) - margin)
+        y2 = min(TINGGI, max(k[1] + k[3] for k in kotak) + margin)
+
+    terlabel = cv2.cvtColor(biner, cv2.COLOR_GRAY2BGR)                # pelabelan
+    chars = []
+    for n, (x, y, w, h, i) in enumerate(kotak, 1):
+        cv2.rectangle(terlabel, (x, y), (x + w, y + h), (0, 255, 0), 2)
+        cv2.putText(terlabel, str(n), (x, max(12, y - 3)), 0, 0.5, (0, 0, 255), 2)
+        chars.append(normalisasi((peta[y:y + h, x:x + w] == i).astype(np.uint8) * 255))  # segmentasi
+    return img, gray[y1:y2, x1:x2], biner[y1:y2, x1:x2], terlabel[max(0, y1 - 15):y2, x1:x2], kotak, chars
 
 
-def segmentasi(plat):
-    """Kembalikan (citra_biner, daftar kotak karakter dari kiri ke kanan)."""
-    biner = binerisasi(plat)
-    tinggi_plat, lebar_plat = biner.shape
-    n, _, stats, _ = cv2.connectedComponentsWithStats(biner)
+def cocokkan(chars, kotak, template):
+    """Korelasi dengan template; dibagi huruf depan, angka, huruf belakang."""
+    n = len(chars)
+    if n == 0:
+        return "", 0.0
+    nilai = [{h: float(cv2.matchTemplate(c.astype(np.float32), t, cv2.TM_CCOEFF_NORMED)[0][0])
+              for h, t in template.items()} for c in chars]
+    celah = [max(0, kotak[i + 1][0] - kotak[i][0] - kotak[i][2]) / kotak[i][3]
+             for i in range(n - 1)]
 
-    kotak = []
-    for x, y, w, h, luas in stats[1:n]:
-        if (0.25 * tinggi_plat < h < 0.95 * tinggi_plat
-                and w < 0.25 * lebar_plat
-                and h > 0.9 * w
-                and luas > 0.15 * w * h):
-            kotak.append((int(x), int(y), int(w), int(h)))
+    def terbaik(i, angka):
+        calon = [h for h in nilai[i] if h.isdigit() == angka] or list(nilai[i])
+        return max(calon, key=nilai[i].get)
 
-    if kotak:                   # buang objek yang tingginya beda sendiri
-        med = np.median([k[3] for k in kotak])
-        kotak = [k for k in kotak if 0.8 * med < k[3] < 1.2 * med]
-    return biner, sorted(kotak)
-
-
-def cari_plat(gray):
-    """Cari area persegi panjang yang paling banyak berisi karakter."""
-    H, W = gray.shape
-    _, otsu = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
-    tepi = cv2.dilate(cv2.Canny(gray, 50, 150), np.ones((3, 3), np.uint8))
-
-    kandidat = [(0, 0, W, H)]   # kalau foto sudah berupa plat yang di-crop
-    for peta in (otsu, cv2.bitwise_not(otsu), tepi):
-        kontur, _ = cv2.findContours(peta, cv2.RETR_LIST, cv2.CHAIN_APPROX_SIMPLE)
-        for c in kontur:
-            x, y, w, h = cv2.boundingRect(c)
-            if 1.8 < w / h < 6 and w * h > 0.01 * W * H:
-                kandidat.append((x, y, w, h))
-
-    def skor(k):
-        x, y, w, h = k
-        jumlah = len(segmentasi(gray[y:y + h, x:x + w])[1])
-        valid = jumlah if 3 <= jumlah <= 9 else 0
-        return (valid, -w * h)  # karakter terbanyak, lalu area terkecil
-
-    return max(kandidat, key=skor)
+    hasil = []
+    for a in (1, 2):                       # jumlah huruf depan
+        for d in (1, 2, 3, 4):             # jumlah angka
+            if not 0 <= n - a - d <= 3:    # jumlah huruf belakang
+                continue
+            teks = [terbaik(i, a <= i < a + d) for i in range(n)]
+            skor = [nilai[i][t] for i, t in enumerate(teks)]
+            bonus = celah[a - 1] + (celah[a + d - 1] if a + d < n else 0)
+            hasil.append((sum(skor) + bonus, "".join(teks), float(np.mean(skor))))
+    if not hasil:                          # jumlah karakter tidak wajar
+        teks = [max(v, key=v.get) for v in nilai]
+        return "".join(teks), float(np.mean([v[t] for v, t in zip(nilai, teks)]))
+    _, teks, rata = max(hasil)
+    return teks, rata
 
 
-def potong_karakter(biner, kotak):
-    x, y, w, h = kotak
-    return cv2.resize(biner[y:y + h, x:x + w], (LEBAR, TINGGI),
-                      interpolation=cv2.INTER_NEAREST)
+def jarak(a, b):
+    """Jumlah karakter yang salah (edit distance)."""
+    d = list(range(len(b) + 1))
+    for i, x in enumerate(a, 1):
+        lama, d[0] = d[0], i
+        for j, y in enumerate(b, 1):
+            lama, d[j] = d[j], min(d[j] + 1, d[j - 1] + 1, lama + (x != y))
+    return d[-1]
 
 
-def muat_template():
-    """Baca template, baik dataset/A/xxx.jpg maupun dataset/A_1.png."""
+def sel(img, lebar, tinggi=70):
+    """Letakkan gambar di kotak tabel."""
+    kotak = np.full((tinggi, lebar, 3), 255, np.uint8)
+    if img.ndim == 2:
+        img = cv2.cvtColor(img, cv2.COLOR_GRAY2BGR)
+    s = min((lebar - 8) / img.shape[1], (tinggi - 8) / img.shape[0])
+    kecil = cv2.resize(img, (max(1, int(img.shape[1] * s)), max(1, int(img.shape[0] * s))))
+    kotak[4:4 + kecil.shape[0], 4:4 + kecil.shape[1]] = kecil
+    return kotak
+
+
+def tulis(teks, lebar, tinggi=70):
+    kotak = np.full((tinggi, lebar, 3), 255, np.uint8)
+    cv2.putText(kotak, teks, (6, tinggi // 2 + 5), 0, 0.5, (0, 0, 0), 1, cv2.LINE_AA)
+    return kotak
+
+
+def muat_manual(template):
+    """Gambar di folder template_manual menggantikan template rata-rata."""
+    for p in (root / "template_manual").glob("*.*"):
+        g = cv2.imread(str(p), cv2.IMREAD_GRAYSCALE)
+        if g is None:
+            continue
+        if g.shape != (UKURAN[1], UKURAN[0]):      # gambar buatan sendiri: rapikan otomatis
+            _, b = cv2.threshold(g, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+            tepi = np.concatenate([b[0], b[-1], b[:, 0], b[:, -1]])
+            if tepi.mean() > 127:                  # jadikan huruf putih, latar hitam
+                b = cv2.bitwise_not(b)
+            _, peta, stats, _ = cv2.connectedComponentsWithStats(b)
+            if len(stats) < 2:
+                continue
+            i = 1 + int(np.argmax(stats[1:, cv2.CC_STAT_AREA]))
+            x, y, w, h = stats[i, :4]
+            g = normalisasi((peta[y:y + h, x:x + w] == i).astype(np.uint8) * 255)
+        template[p.stem.upper()] = g.astype(np.float32)
+
+
+def main():
+    shutil.rmtree(out, ignore_errors=True)
+    for nama in ("terlihat", "tidak_terlihat", "tahapan", "template"):
+        (out / nama).mkdir(parents=True)
+
+    with open(base / "label (2).csv", newline="", encoding="utf-8-sig") as f:
+        label = {b["filename"]: "".join(filter(str.isalnum, b["label"])).upper()
+                 for b in csv.DictReader(f)}
+    fotos = sorted(p for p in (base / "dataset").rglob("*") if p.name in label)
+    print("Foto yang ada di CSV:", len(fotos))
+
     data = []
-    for akar, _, files in os.walk(FOLDER):
-        induk = os.path.basename(akar)
-        for nama in files:
-            if not nama.lower().endswith((".png", ".jpg", ".jpeg", ".bmp")):
-                continue
-            # label = nama subfolder (kalau 1 karakter), selain itu huruf pertama file
-            label = (induk if len(induk) == 1 else nama[0]).upper()
-            # imdecode aman untuk path yang berisi karakter non-ASCII
-            buf = np.fromfile(os.path.join(akar, nama), dtype=np.uint8)
-            img = cv2.imdecode(buf, cv2.IMREAD_GRAYSCALE)
-            if img is None or not label.isalnum():
-                continue
-            _, biner = cv2.threshold(img, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
-            data.append((label, biner))
-    if not data:
-        return []
+    for foto in fotos:
+        img = cv2.imread(str(foto))
+        if img is None:
+            continue
+        *_, kotak, chars = praproses(img)
+        data.append((foto, label[foto.name], kotak, chars))
 
-    balik = BALIK
-    if balik is None:           # tepi gambar kebanyakan putih -> latar putih
-        tepi = [np.mean(np.r_[b[0], b[-1], b[:, 0], b[:, -1]]) for _, b in data]
-        balik = np.median(tepi) > 127
+    # basis data template dari 80% data; 20% sisanya untuk pengujian
+    sampel = {}
+    for n, (foto, plat, kotak, chars) in enumerate(data):
+        if n % 5 != 0 and len(chars) == len(plat):
+            for huruf, c in zip(plat, chars):
+                sampel.setdefault(huruf, []).append(c)
+    if not sampel:
+        raise SystemExit("Template kosong: segmentasi belum berhasil.")
+    template = {h: np.mean(s, axis=0).astype(np.float32) for h, s in sampel.items()}
+    for h, t in template.items():
+        cv2.imwrite(str(out / "template" / f"{h}.png"), t.astype(np.uint8))
+    muat_manual(template)
+    print("Template terbentuk:", "".join(sorted(template)))
 
-    hasil = []
-    for label, biner in data:
-        if balik:
-            biner = cv2.bitwise_not(biner)
-        x, y, w, h = cv2.boundingRect(biner)    # buang margin kosong
-        if w and h:
-            hasil.append((label, potong_karakter(biner, (x, y, w, h))))
-    return hasil
+    lebar = (40, 190, 190, 190, 250, 110, 190)
+    judul = ("No", "Citra awal", "Citra biner", "Citra terlabel",
+             "Hasil segmentasi", "Output", "Keterangan")
+    tabel = [np.hstack([tulis(j, l, 40) for j, l in zip(judul, lebar)])]
 
+    rekap, uji = [], []
+    for n, (foto, plat, _, _) in enumerate(data):
+        awal, gray, biner, terlabel, kotak, chars = praproses(cv2.imread(str(foto)))
+        teks, rata = cocokkan(chars, kotak, template)
+        salah = jarak(plat, teks)
+        ket = "Berhasil" if salah == 0 else f"Tidak berhasil ({salah} salah)"
+        kelas = "terlihat" if 4 <= len(teks) <= 9 and rata >= BATAS_SKOR else "tidak_terlihat"
+        shutil.copy(foto, out / kelas / foto.name)
+        rekap.append([foto.name, plat, teks, round(rata, 2), ket, kelas])
 
-def cek_template():
-    """Tampilkan jumlah template per karakter dan simpan contohnya."""
-    contoh, jumlah = {}, {}
-    for label, img in muat_template():
-        contoh.setdefault(label, img)
-        jumlah[label] = jumlah.get(label, 0) + 1
-    if not contoh:
-        sys.exit(f"Tidak ada gambar terbaca di: {FOLDER}")
-    for label in sorted(jumlah):
-        print(f"{label}: {jumlah[label]} gambar")
-    deret = [cv2.copyMakeBorder(contoh[k], 4, 4, 4, 4, cv2.BORDER_CONSTANT, value=128)
-             for k in sorted(contoh)]
-    cv2.imwrite("cek_template.png", np.hstack(deret))
-    print("Buka cek_template.png: karakter harus PUTIH, latar HITAM.")
+        if n % 5 == 0:                      # data uji
+            uji.append((len(chars) != len(plat), salah, len(plat)))
+            if len(tabel) <= 10:
+                seg = np.hstack([cv2.copyMakeBorder(c, 2, 2, 2, 2, 0, value=255) for c in chars]) \
+                    if chars else np.zeros((42, 24), np.uint8)
+                gambar = (awal, biner, terlabel, seg)
+                tabel.append(np.hstack(
+                    [tulis(str(len(tabel)), lebar[0])]
+                    + [sel(g, l) for g, l in zip(gambar, lebar[1:5])]
+                    + [tulis(teks, lebar[5]), tulis(ket, lebar[6])]))
+                for nama, g in (("1_crop_gray", gray), ("2_biner", biner), ("3_label", terlabel)):
+                    cv2.imwrite(str(out / "tahapan" / f"{foto.stem}_{nama}.png"), g)
 
+    cv2.imwrite(str(out / "tabel_hasil.png"), np.vstack(tabel))
+    with open(out / "rekap.csv", "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(["filename", "plat_target", "output", "skor", "keterangan", "kelas"])
+        w.writerows(rekap)
 
-def cocokkan(karakter, templates, boleh):
-    """Korelasi ke semua template, ambil yang terbesar."""
-    hasil = []
-    for label, tpl in templates:
-        if boleh(label):
-            nilai = cv2.matchTemplate(karakter, tpl, cv2.TM_CCOEFF_NORMED)[0][0]
-            hasil.append((float(nilai), label))
-    return max(hasil) if hasil else (0.0, "?")
-
-
-def kelompokkan(kotak):
-    """Pisahkan huruf depan | angka | huruf belakang dari jarak antarkarakter."""
-    batas = 0.35 * np.median([k[3] for k in kotak])
-    grup = [[kotak[0]]]
-    for kiri, kanan in zip(kotak, kotak[1:]):
-        if kanan[0] - (kiri[0] + kiri[2]) > batas:
-            grup.append([])
-        grup[-1].append(kanan)
-    return grup
+    for k in ("terlihat", "tidak_terlihat"):
+        print(k, ":", sum(r[5] == k for r in rekap))
+    total = len(uji)
+    karakter = sum(u[2] for u in uji)
+    print(f"\nHasil uji ({total} plat, {karakter} karakter)")
+    print(f"Kesalahan pelabelan : {100 * sum(u[0] for u in uji) / total:.1f}%")
+    print(f"Kesalahan karakter  : {100 * sum(u[1] for u in uji) / karakter:.1f}%")
+    print(f"Kesalahan plat      : {100 * sum(u[1] > 0 for u in uji) / total:.1f}%")
+    print(f"Plat terbaca benar  : {100 * sum(u[1] == 0 for u in uji) / total:.1f}%")
 
 
-def proses(path):
-    img = cv2.imread(path)
-    if img is None:
-        sys.exit(f"Gambar tidak ditemukan: {path}")
-    gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
-    x, y, w, h = cari_plat(gray)
-    biner, kotak = segmentasi(gray[y:y + h, x:x + w])
+def buka_kamera():
+    if not list((out / "template").glob("*.png")):
+        print("Membuat template dari dataset, tunggu beberapa menit...")
+        main()
+    template = {p.stem: cv2.imread(str(p), cv2.IMREAD_GRAYSCALE).astype(np.float32)
+                for p in (out / "template").glob("*.png")}
+    muat_manual(template)
+    if not template:
+        raise SystemExit("Template belum terbentuk.")
 
-    cv2.rectangle(img, (x, y), (x + w, y + h), (0, 255, 0), 2)
-    for cx, cy, cw, ch in kotak:
-        cv2.rectangle(img, (x + cx, y + cy), (x + cx + cw, y + cy + ch), (0, 0, 255), 1)
-    cv2.imwrite("hasil.png", img)
+    kamera = cv2.VideoCapture(1)          # ganti 1 kalau memakai webcam tambahan
+    if not kamera.isOpened():
+        raise SystemExit("Kamera tidak bisa dibuka.")
 
-    if not kotak:
-        sys.exit("Karakter tidak ditemukan. Coba crop fotonya di sekitar plat.")
-    return biner, kotak
-
-
-def buat_template(path, teks):
-    biner, kotak = proses(path)
-    teks = teks.replace(" ", "").upper()
-    if len(kotak) != len(teks):
-        sys.exit(f"Terdeteksi {len(kotak)} karakter, teks berisi {len(teks)}. Cek hasil.png")
-    os.makedirs(FOLDER, exist_ok=True)
-    for label, k in zip(teks, kotak):
-        nomor = len(glob.glob(os.path.join(FOLDER, f"{label}_*.png")))
-        cv2.imwrite(os.path.join(FOLDER, f"{label}_{nomor}.png"), potong_karakter(biner, k))
-    print(f"{len(teks)} template disimpan di folder '{FOLDER}'")
-
-
-def baca(path):
-    templates = muat_template()
-    if not templates:
-        sys.exit("Template masih kosong, jalankan mode 'buat' dulu.")
-    biner, kotak = proses(path)
-    grup = kelompokkan(kotak)
-
-    teks = []
-    for i, g in enumerate(grup):
-        if len(grup) in (2, 3):     # tengah = angka, lainnya = huruf
-            boleh = str.isdigit if i == 1 else str.isalpha
-        else:
-            boleh = str.isalnum
-        bagian = ""
-        for k in g:
-            nilai, label = cocokkan(potong_karakter(biner, k), templates, boleh)
-            print(f"  {label}  korelasi = {nilai:.3f}")
-            bagian += label
-        teks.append(bagian)
-    print("Nomor plat:", " ".join(teks))
-
-
-def kamera(sumber="0"):
-    """SPASI = potret lalu baca, ESC = keluar."""
-    cap = cv2.VideoCapture(int(sumber) if sumber.isdigit() else sumber)
-    if not cap.isOpened():
-        sys.exit("Kamera tidak bisa dibuka. Coba nomor 1, atau cek alamatnya.")
-    os.makedirs("uji", exist_ok=True)
-    cv2.namedWindow("Kamera", cv2.WINDOW_NORMAL)    # jendela ikut muat di layar
-
-    siap = False
+    print("Arahkan plat ke kotak hijau. T = jadikan template, S = simpan, Q = keluar.")
+    riwayat = deque(maxlen=20)     # hasil 20 frame terakhir
     while True:
-        ok, frame = cap.read()
+        ok, frame = kamera.read()
         if not ok:
+            print("Gambar dari kamera tidak terbaca.")
             break
+
+        # kotak panduan di tengah layar (perbandingan 3 : 1)
         H, W = frame.shape[:2]
-        x1, y1, x2, y2 = W // 20, H // 10, W * 19 // 20, H * 9 // 10   # kotak bantu
-        tampil = frame.copy()
-        cv2.rectangle(tampil, (x1, y1), (x2, y2), (0, 255, 255), 2)
-        cv2.imshow("Kamera", tampil)
-        if not siap:
-            cv2.resizeWindow("Kamera", 960, 960 * H // W)
-            siap = True
+        l = int(W * 0.7)
+        t = min(l // 3, H)
+        x, y = (W - l) // 2, (H - t) // 2
+        roi = frame[y:y + t, x:x + l].copy()
+
+        _, _, biner, _, kotak, chars = praproses(roi)
+        teks, skor = cocokkan(chars, kotak, template)
+        jelas = 4 <= len(teks) <= 9 and skor >= BATAS_SKOR
+
+        riwayat.append(teks if jelas else "")
+        teks = Counter(riwayat).most_common(1)[0][0]     # yang paling sering muncul
+        jelas = teks != ""
+
+        warna = (0, 255, 0) if jelas else (0, 0, 255)
+        info = f"{teks}  terlihat" if jelas else "tidak terlihat"
+        cv2.rectangle(frame, (x, y), (x + l, y + t), warna, 2)
+        cv2.putText(frame, info, (x, max(30, y - 10)), 0, 0.9, warna, 2)
+        # panel hasil di samping kamera
+        panel = np.full((H, 360, 3), 255, np.uint8)
+        seg = np.zeros((50, 32), np.uint8)
+        if chars:
+            seg = np.hstack([cv2.copyMakeBorder(c, 4, 4, 4, 4, 0, value=255) for c in chars])
+        for judul, gambar, posisi in (("Citra biner", biner, 20), ("Segmentasi", seg, 140)):
+            cv2.putText(panel, judul, (10, posisi), 0, 0.6, (0, 0, 0), 1)
+            panel[posisi + 10:posisi + 80, 10:350] = sel(gambar, 340)
+        cv2.putText(panel, "Output:", (10, 260), 0, 0.6, (0, 0, 0), 1)
+        cv2.putText(panel, teks or "-", (10, 305), 0, 1.2, warna, 2)
+        cv2.putText(panel, "terlihat" if jelas else "tidak terlihat", (10, 345), 0, 0.8, warna, 2)
+        cv2.imshow("kamera", np.hstack([frame, panel]))
 
         tombol = cv2.waitKey(1) & 0xFF
-        if tombol == 27:
+        if tombol in (ord("q"), 27):
             break
-        if tombol == 32:
-            nomor = 1
-            while os.path.exists(os.path.join("uji", f"foto_{nomor}.jpg")):
-                nomor += 1
-            path = os.path.join("uji", f"foto_{nomor}.jpg")
-            cv2.imwrite(path, frame[y1:y2, x1:x2])
-            print("Tersimpan:", path)
-            try:
-                baca(path)
-            except SystemExit as pesan:     # gagal baca, kamera tetap jalan
-                print(pesan)
+        if tombol == ord("t"):
+            benar = input("Ketik nomor plat yang benar (lalu Enter): ")
+            benar = "".join(filter(str.isalnum, benar)).upper()
+            if len(benar) != len(chars):
+                print(f"Gagal: terpotong {len(chars)} karakter, yang diketik {len(benar)}.")
+            else:
+                (root / "template_manual").mkdir(exist_ok=True)
+                for huruf, c in zip(benar, chars):
+                    cv2.imwrite(str(root / "template_manual" / f"{huruf}.png"), c)
+                muat_manual(template)
+                print("Template disimpan:", benar)
+        if tombol == ord("s"):
+            nama = f"kamera_{time.strftime('%H%M%S')}.jpg"
+            cv2.imwrite(str(out / nama), roi)
+            print("Disimpan:", nama, "->", teks or "-")
 
-    cap.release()
+    kamera.release()
     cv2.destroyAllWindows()
 
 
 if __name__ == "__main__":
-    if len(sys.argv) == 2 and sys.argv[1] == "cek":
-        cek_template()
-    elif len(sys.argv) == 4 and sys.argv[1] == "buat":
-        buat_template(sys.argv[2], sys.argv[3])
-    elif len(sys.argv) == 3 and sys.argv[1] == "baca":
-        baca(sys.argv[2])
-    elif len(sys.argv) in (2, 3) and sys.argv[1] == "kamera":
-        kamera(*sys.argv[2:])
-    elif len(sys.argv) == 1:        # tombol Run -> langsung kamera
-        kamera("1")                 # ganti "0" untuk webcam laptop
-    else:
-        print(__doc__)
+    buka_kamera()

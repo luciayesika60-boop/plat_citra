@@ -510,10 +510,10 @@ class Aplikasi:
 def main():
     sumber = sys.argv[1] if len(sys.argv) > 1 else SUMBER_KAMERA
     if str(sumber).isdigit():
-        sumber = int(sumber)  
+        sumber = int(sumber)  # nomor kamera; selain angka dianggap alamat DroidCam
+    jendela = tk.Tk()          # buat jendela utama Tkinter
     Aplikasi(jendela, sumber)
     jendela.mainloop()
-
 
 if __name__ == "__main__":
     main()

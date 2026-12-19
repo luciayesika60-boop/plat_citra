@@ -5,6 +5,7 @@ Pemakaian:  python run.py        (sesuai SUMBER_KAMERA)
 Alur: arahkan plat ke siku hijau -> Start (langsung dibaca).
 """
 import base64
+import math
 import sys
 import time
 import zlib
@@ -24,7 +25,7 @@ KARAKTER = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
 FOLDER_TEMPLATE = Path(__file__).parent / "hasil_template"
 FOLDER_HASIL = Path(__file__).parent / "hasil_deteksi"
 
-
+#BINERISASI (MENGHITAMKAN LATAR DAN MEMUTIHKAN KARAKTER) 
 def binerisasi(gray):
     """Ubah ke citra biner dengan karakter putih dan latar hitam."""
     _, biner = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
@@ -371,39 +372,44 @@ def simpan(roi, hasil):
 class Aplikasi:
     """Tampilan GUI mengikuti Gambar 11 pada jurnal."""
 
-    # posisi (x, y, lebar, tinggi) tiap kotak gambar
-    AXES = {1: (339, 43, 432, 379), 4: (81, 42, 195, 163), 5: (24, 232, 67, 80),
-            6: (119, 230, 89, 82), 7: (238, 230, 71, 82), 8: (97, 350, 195, 180)}
+    AXES = {1: (300, 50, 440, 380), 4: (24, 50, 250, 200),
+            5: (24, 275, 78, 90), 6: (110, 275, 78, 90), 7: (196, 275, 78, 90),
+            8: (24, 385, 250, 190)}
 
     def __init__(self, jendela, nomor_kamera):
         self.jendela = jendela
         jendela.title("Plate Recognition - versi 6")
         jendela.resizable(False, False)
-        self.kanvas = tk.Canvas(jendela, width=953, height=633, bg="#532f2f",
+        self.kanvas = tk.Canvas(jendela, width=953, height=633, bg="#d8ecc8",
                                 highlightthickness=0)
         self.kanvas.pack()
         for x in range(0, 953, 40):
-            self.kanvas.create_line(x, 0, x, 633, fill="#7d6262")
+            self.kanvas.create_line(x, 0, x, 633, fill="#bddba8")
         for y in range(0, 633, 40):
-            self.kanvas.create_line(0, y, 953, y, fill="#7d6262")
+            self.kanvas.create_line(0, y, 953, y, fill="#bddba8")
 
-        self.label(474, 2, 160, 30, "Plate Recognition", ("Arial", 13), "#2b2b8f")
-        self.label(125, 8, 120, 19, "Hasil Capture")
+        self.label(400, 10, 260, 28, "Plate Recognition", ("Arial", 13), "#2e6b2f")
+        self.label(24, 18, 250, 24, "Hasil Capture")
         self.gambar = {}
         for no, (x, y, w, h) in self.AXES.items():
-            self.kanvas.create_rectangle(x, y, x + w, y + h, fill="white", outline="black")
+            self.kanvas.create_rectangle(x, y, x + w, y + h, fill="white",
+                                         outline="#e0a800", width=2)
             self.gambar[no] = self.kanvas.create_image(x + w // 2, y + h // 2)
         self.foto = {}
 
-        self.tombol("Start", 830, 130, 78, 53, self.capture)
-        self.tombol("Exit", 830, 185, 78, 53, self.keluar)
-        self.tombol("template matching", 132, 552, 118, 54, self.cocokkan)
+        # tombol di bawah kotak kamera
+        self.tombol("Start", 400, 455, 100, 50, self.capture)
+        self.tombol("Exit", 540, 455, 100, 50, self.keluar)
 
-        self.teks_plat = self.label(474, 436, 170, 67, "", ("Arial", 22, "bold"))
-        self.label(817, 315, 40, 15, "Timer", ("Arial", 8))
-        self.teks_timer = self.label(817, 330, 118, 27, "0")
-        self.label(814, 367, 40, 15, "Status", ("Arial", 8))
-        self.teks_status = self.label(814, 383, 120, 27, "0")
+        # kanan atas: dua kotak Timer dan Status
+        self.label(760, 50, 175, 20, "Timer", ("Arial", 9, "bold"))
+        self.teks_timer = self.label(760, 72, 175, 45, "0", ("Arial", 12))
+        self.label(760, 130, 175, 20, "Status", ("Arial", 9, "bold"))
+        self.teks_status = self.label(760, 152, 175, 45, "0", ("Arial", 12))
+
+        # kanan bawah: hasil plat
+        self.label(760, 440, 175, 24, "Hasil", ("Arial", 11, "bold"))
+        self.teks_plat = self.label(760, 468, 175, 90, "", ("Arial", 20, "bold"), "#2e6b2f")
 
         self.frame = None
         self.data = None  # hasil capture terakhir
@@ -504,8 +510,7 @@ class Aplikasi:
 def main():
     sumber = sys.argv[1] if len(sys.argv) > 1 else SUMBER_KAMERA
     if str(sumber).isdigit():
-        sumber = int(sumber)  # nomor kamera; selain angka dianggap alamat DroidCam
-    jendela = tk.Tk()
+        sumber = int(sumber)  
     Aplikasi(jendela, sumber)
     jendela.mainloop()
 

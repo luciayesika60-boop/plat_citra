@@ -1,9 +1,9 @@
-Karakter 1: D  (korelasi = 0.979)
-Karakter 2: D  (korelasi = 0.970)
-Karakter 3: D  (korelasi = 0.980)
-Karakter 4: D  (korelasi = 0.982)
-Karakter 5: D  (korelasi = 0.975)
-Karakter 6: D  (korelasi = 0.974)
-Karakter 7: D  (korelasi = 0.983)
-Karakter 8: D  (korelasi = 0.978)
-Plat terdeteksi: DDDDDDDD
+Karakter 1: A  (korelasi = 0.976)
+Karakter 2: B  (korelasi = 0.968)
+Karakter 3: 4  (korelasi = 0.971)
+Karakter 4: 2  (korelasi = 0.961)
+Karakter 5: 6  (korelasi = 0.966)
+Karakter 6: 7  (korelasi = 0.941)
+Karakter 7: X  (korelasi = 0.915)
+Karakter 8: Y  (korelasi = 0.955)
+Plat terdeteksi: AB4267XY

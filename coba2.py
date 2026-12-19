@@ -413,16 +413,17 @@ class Aplikasi:
         # ---------- jendela dan kanvas ----------
         self.jendela = jendela
         jendela.title("Plate Recognition - versi 6")
-        jendela.resizable(False, False)
+        jendela.minsize(480, 320)
+        jendela.configure(bg="#d8ecc8")
         self.kanvas = tk.Canvas(jendela, width=953, height=633, bg="#d8ecc8",
                                 highlightthickness=0)
-        self.kanvas.pack()
+        self.kanvas.pack(fill="both", expand=True)
 
-        # garis grid latar
+                # garis grid latar
         for x in range(0, 953, 40):
-            self.kanvas.create_line(x, 0, x, 633, fill="#bddba8")
+            self.kanvas.create_line(x, 0, x, 633, fill="#bddba8", tags="kisi")
         for y in range(0, 633, 40):
-            self.kanvas.create_line(0, y, 953, y, fill="#bddba8")
+            self.kanvas.create_line(0, y, 953, y, fill="#bddba8", tags="kisi")
 
         # ---------- hiasan (digambar dulu supaya di belakang kotak) ----------
         self.daisy(850, 290, 30)

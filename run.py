@@ -370,32 +370,39 @@ def simpan(roi, hasil):
 
 
 class Aplikasi:
-    """Tampilan GUI mengikuti Gambar 11 pada jurnal."""
+    """Tampilan GUI mengikuti Gambar 11 pada jurnal.
 
+    Jendela bisa diperbesar (tombol maximize / tarik tepi / F11 layar penuh);
+    seluruh isi ikut membesar dengan rasio tetap.
+    """
+
+    RANCANGAN = (953, 633)  # ukuran dasar tata letak
     AXES = {1: (300, 50, 440, 380), 4: (24, 50, 250, 200),
             5: (24, 275, 78, 90), 6: (110, 275, 78, 90), 7: (196, 275, 78, 90),
             8: (24, 385, 250, 190)}
 
     def __init__(self, jendela, nomor_kamera):
+        print("[1] membuat jendela")
         self.jendela = jendela
         jendela.title("Plate Recognition - versi 6")
-        jendela.resizable(False, False)
-        self.kanvas = tk.Canvas(jendela, width=953, height=633, bg="#d8ecc8",
-                                highlightthickness=0)
-        self.kanvas.pack()
-        for x in range(0, 953, 40):
-            self.kanvas.create_line(x, 0, x, 633, fill="#bddba8")
-        for y in range(0, 633, 40):
-            self.kanvas.create_line(0, y, 953, y, fill="#bddba8")
+        jendela.geometry("953x633")
+        jendela.minsize(480, 320)
+        self.kanvas = tk.Canvas(jendela, bg="#d8ecc8", highlightthickness=0)
+        self.kanvas.pack(fill="both", expand=True)
+        self.skala, self.ox, self.oy = 1.0, 0.0, 0.0
+        self.elemen = []   # (jenis, id, (x, y, w, h), widget, font) pada ukuran dasar
+        self.citra = {}    # citra terakhir tiap kotak, ditampilkan ulang saat ukuran berubah
+        self.foto = {}
 
         self.label(400, 10, 260, 28, "Plate Recognition", ("Arial", 13), "#2e6b2f")
         self.label(24, 18, 250, 24, "Hasil Capture")
         self.gambar = {}
         for no, (x, y, w, h) in self.AXES.items():
-            self.kanvas.create_rectangle(x, y, x + w, y + h, fill="white",
-                                         outline="#e0a800", width=2)
-            self.gambar[no] = self.kanvas.create_image(x + w // 2, y + h // 2)
-        self.foto = {}
+            kotak = self.kanvas.create_rectangle(0, 0, 1, 1, fill="white",
+                                                 outline="#e0a800", width=2)
+            self.elemen.append(("rect", kotak, (x, y, w, h), None, None))
+            self.gambar[no] = self.kanvas.create_image(0, 0)
+            self.elemen.append(("img", self.gambar[no], (x, y, w, h), None, None))
 
         # tombol di bawah kotak kamera
         self.tombol("Start", 400, 455, 100, 50, self.capture)
@@ -411,30 +418,100 @@ class Aplikasi:
         self.label(760, 440, 175, 24, "Hasil", ("Arial", 11, "bold"))
         self.teks_plat = self.label(760, 468, 175, 90, "", ("Arial", 20, "bold"), "#2e6b2f")
 
+        self.penuh = False
+        jendela.bind("<F11>", self.layar_penuh)
+        jendela.bind("<Escape>", lambda e: self.layar_penuh(False))
+        self.kanvas.bind("<Configure>", self.susun)
+        jendela.protocol("WM_DELETE_WINDOW", self.keluar)
+
         self.frame = None
         self.data = None  # hasil capture terakhir
-        self.kamera = cv2.VideoCapture(nomor_kamera)
+        self.kamera = None
+        self.jadwal = None
+
+        # tampilkan jendela dulu, baru muat template dan buka kamera
+        self.teks_status.config(text="Memuat template...")
+        jendela.update()
+        print("[2] memuat template")
+        self.templates = muat_template()
+
+        self.teks_status.config(text="Membuka kamera...")
+        jendela.update()
+        print("[3] membuka kamera", nomor_kamera)
+        if isinstance(nomor_kamera, int):
+            self.kamera = cv2.VideoCapture(nomor_kamera, cv2.CAP_DSHOW)  # lebih cepat di Windows
+        else:
+            self.kamera = cv2.VideoCapture(nomor_kamera)
         if not self.kamera.isOpened():
             messagebox.showerror("Kamera", f"Kamera {nomor_kamera} tidak bisa dibuka.")
-        self.templates = muat_template()
-        jendela.protocol("WM_DELETE_WINDOW", self.keluar)
+
+        print("[4] siap")
+        self.teks_status.config(text="Siap")
+        self.susun()
         self.perbarui_video()
+
+    def layar_penuh(self, nyala=None):
+        self.penuh = (not self.penuh) if nyala is None else bool(nyala)
+        self.jendela.attributes("-fullscreen", self.penuh)
+
+    def susun(self, _event=None):
+        """Sesuaikan posisi, ukuran, dan huruf seluruh isi dengan ukuran jendela."""
+        W, H = self.kanvas.winfo_width(), self.kanvas.winfo_height()
+        if W < 10 or H < 10:
+            return
+        rw, rh = self.RANCANGAN
+        s = self.skala = min(W / rw, H / rh)
+        self.ox, self.oy = (W - rw * s) / 2, (H - rh * s) / 2
+        # garis kisi latar memenuhi seluruh kanvas
+        self.kanvas.delete("kisi")
+        langkah = 40 * s
+        x = self.ox
+        while x > 0:
+            x -= langkah
+        while x <= W:
+            self.kanvas.create_line(x, 0, x, H, fill="#bddba8", tags="kisi")
+            x += langkah
+        y = self.oy
+        while y > 0:
+            y -= langkah
+        while y <= H:
+            self.kanvas.create_line(0, y, W, y, fill="#bddba8", tags="kisi")
+            y += langkah
+        self.kanvas.tag_lower("kisi")
+        for jenis, id_, (x, y, w, h), widget, font in self.elemen:
+            if jenis == "rect":
+                self.kanvas.coords(id_, self.ox + x * s, self.oy + y * s,
+                                   self.ox + (x + w) * s, self.oy + (y + h) * s)
+            elif jenis == "img":
+                self.kanvas.coords(id_, self.ox + (x + w / 2) * s, self.oy + (y + h / 2) * s)
+            else:
+                self.kanvas.coords(id_, self.ox + x * s, self.oy + y * s)
+                self.kanvas.itemconfig(id_, width=w * s, height=h * s)
+                widget.config(font=(font[0], max(6, round(font[1] * s)), *font[2:]))
+        for no, citra in list(self.citra.items()):
+            self.tampil(no, citra)
 
     def label(self, x, y, w, h, teks, font=("Arial", 9), warna="black"):
         lbl = tk.Label(self.kanvas, text=teks, font=font, fg=warna, bg="#f0f0f0")
-        self.kanvas.create_window(x, y, window=lbl, anchor="nw", width=w, height=h)
+        id_ = self.kanvas.create_window(x, y, window=lbl, anchor="nw", width=w, height=h)
+        self.elemen.append(("win", id_, (x, y, w, h), lbl, font))
         return lbl
 
     def tombol(self, teks, x, y, w, h, perintah):
-        btn = tk.Button(self.kanvas, text=teks, font=("Arial", 9), command=perintah)
-        self.kanvas.create_window(x, y, window=btn, anchor="nw", width=w, height=h)
+        font = ("Arial", 9)
+        btn = tk.Button(self.kanvas, text=teks, font=font, command=perintah)
+        id_ = self.kanvas.create_window(x, y, window=btn, anchor="nw", width=w, height=h)
+        self.elemen.append(("win", id_, (x, y, w, h), btn, font))
 
     def tampil(self, no, citra):
         """Tampilkan citra pada kotak nomor `no` tanpa mengubah rasio."""
         if citra is None:
+            self.citra.pop(no, None)
             self.kanvas.itemconfig(self.gambar[no], image="")
             return
+        self.citra[no] = citra
         _, _, w, h = self.AXES[no]
+        w, h = w * self.skala, h * self.skala
         skala = min((w - 4) / citra.shape[1], (h - 4) / citra.shape[0])
         ukuran = (max(1, int(citra.shape[1] * skala)), max(1, int(citra.shape[0] * skala)))
         _, png = cv2.imencode(".png", cv2.resize(citra, ukuran))

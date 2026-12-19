@@ -1,0 +1,9 @@
+Karakter 1: A  (korelasi = 0.779)
+Karakter 2: B  (korelasi = 0.807)
+Karakter 3: 6  (korelasi = 0.767)
+Karakter 4: 7  (korelasi = 0.750)
+Karakter 5: 6  (korelasi = 0.792)
+Karakter 6: 1  (korelasi = 0.515)
+Karakter 7: O  (korelasi = 0.909)
+Karakter 8: A  (korelasi = 0.749)
+Plat terdeteksi: AB6761OA

@@ -1,0 +1,11 @@
+Karakter 1: B  (korelasi = 0.933, template dataset)
+Karakter 2: 1  (korelasi = 0.974, template dataset)
+Karakter 3: 2  (korelasi = 0.930, template dataset)
+Karakter 4: 5  (korelasi = 0.935, template dataset)
+Karakter 5: 4  (korelasi = 0.948, template dataset)
+Karakter 6: I  (korelasi = 0.753, template dataset)
+Karakter 7: F  (korelasi = 0.898, template dataset)
+Karakter 8: X  (korelasi = 0.684, template font)
+Plat terdeteksi: B1254IFX
+Plat sebenarnya: B1254TFX
+Precision = 0.875 | Recall = 0.875 | F1 = 0.875

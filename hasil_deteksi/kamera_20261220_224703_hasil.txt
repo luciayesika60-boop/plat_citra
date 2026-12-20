@@ -1,0 +1,9 @@
+Karakter 1: B  (korelasi = 0.879, template dataset)
+Karakter 2: 1  (korelasi = 0.921, template dataset)
+Karakter 3: 8  (korelasi = 0.952, template dataset)
+Karakter 4: 0  (korelasi = 0.421, template font)
+Karakter 5: W  (korelasi = 0.621, template font)
+Karakter 6: W  (korelasi = 0.500, template font)
+Plat terdeteksi: B180WW
+Plat sebenarnya: B1863WW
+Precision = 0.833 | Recall = 0.714 | F1 = 0.769

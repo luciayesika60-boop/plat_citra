@@ -1,0 +1,10 @@
+Karakter 1: S  (korelasi = 0.556, template font)
+Karakter 2: 6  (korelasi = 0.899, template dataset)
+Karakter 3: 1  (korelasi = 0.848, template dataset)
+Karakter 4: 8  (korelasi = 0.618, template font)
+Karakter 5: 6  (korelasi = 0.874, template dataset)
+Karakter 6: L  (korelasi = 0.787, template dataset)
+Karakter 7: A  (korelasi = 0.548, template font)
+Plat terdeteksi: S6186LA
+Plat sebenarnya: B6196LT
+Precision = 0.571 | Recall = 0.571 | F1 = 0.571

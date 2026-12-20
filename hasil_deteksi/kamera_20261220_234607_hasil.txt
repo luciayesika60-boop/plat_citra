@@ -1,0 +1,11 @@
+Karakter 1: I  (korelasi = 0.522, template font)
+Karakter 2: A  (korelasi = 0.856, template dataset)
+Karakter 3: B  (korelasi = 0.956, template dataset)
+Karakter 4: 1  (korelasi = 0.892, template dataset)
+Karakter 5: 3  (korelasi = 0.944, template dataset)
+Karakter 6: 5  (korelasi = 0.923, template dataset)
+Karakter 7: 2  (korelasi = 0.911, template dataset)
+Karakter 8: T  (korelasi = 0.457, template font)
+Plat terdeteksi: IAB1352T
+Plat sebenarnya: B11VAN
+Precision = 0.250 | Recall = 0.333 | F1 = 0.286

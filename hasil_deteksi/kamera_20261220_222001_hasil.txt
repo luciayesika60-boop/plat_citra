@@ -1,0 +1,11 @@
+Karakter 1: B  (korelasi = 0.938, template dataset)
+Karakter 2: 4  (korelasi = 0.959, template dataset)
+Karakter 3: 5  (korelasi = 0.932, template dataset)
+Karakter 4: 7  (korelasi = 0.963, template dataset)
+Karakter 5: 6  (korelasi = 0.965, template dataset)
+Karakter 6: I  (korelasi = 0.772, template dataset)
+Karakter 7: I  (korelasi = 0.812, template dataset)
+Karakter 8: L  (korelasi = 0.980, template dataset)
+Plat terdeteksi: B4576IIL
+Plat sebenarnya: B4576TTL
+Precision = 0.750 | Recall = 0.750 | F1 = 0.750

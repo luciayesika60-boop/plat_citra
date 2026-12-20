@@ -1,0 +1,11 @@
+Karakter 1: S  (korelasi = 0.824, template dataset)
+Karakter 2: 4  (korelasi = 0.936, template dataset)
+Karakter 3: 0  (korelasi = 0.924, template dataset)
+Karakter 4: 7  (korelasi = 0.961, template dataset)
+Karakter 5: 3  (korelasi = 0.914, template dataset)
+Karakter 6: J  (korelasi = 0.938, template dataset)
+Karakter 7: B  (korelasi = 0.978, template dataset)
+Karakter 8: O  (korelasi = 0.840, template dataset)
+Plat terdeteksi: S4073JBO
+Plat sebenarnya: K5347QR
+Precision = 0.250 | Recall = 0.286 | F1 = 0.267

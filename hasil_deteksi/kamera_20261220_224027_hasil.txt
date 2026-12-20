@@ -1,0 +1,11 @@
+Karakter 1: B  (korelasi = 0.820, template dataset)
+Karakter 2: 3  (korelasi = 0.890, template font)
+Karakter 3: 1  (korelasi = 0.955, template font)
+Karakter 4: 6  (korelasi = 0.871, template font)
+Karakter 5: 0  (korelasi = 0.902, template dataset)
+Karakter 6: T  (korelasi = 0.982, template font)
+Karakter 7: Q  (korelasi = 0.850, template dataset)
+Karakter 8: D  (korelasi = 0.913, template dataset)
+Plat terdeteksi: B3160TQD
+Plat sebenarnya: B3160TQD
+Precision = 1.000 | Recall = 1.000 | F1 = 1.000

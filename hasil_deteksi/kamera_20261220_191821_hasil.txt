@@ -1,0 +1,11 @@
+Karakter 1: B  (korelasi = 0.938, template dataset)
+Karakter 2: I  (korelasi = 0.542, template font)
+Karakter 3: A  (korelasi = 0.758, template dataset)
+Karakter 4: C  (korelasi = 0.485, template font)
+Karakter 5: S  (korelasi = 0.512, template font)
+Karakter 6: T  (korelasi = 0.765, template font)
+Karakter 7: G  (korelasi = 0.773, template font)
+Karakter 8: 7  (korelasi = 0.836, template dataset)
+Karakter 9: 1  (korelasi = 0.895, template dataset)
+Karakter 10: 0  (korelasi = 0.443, template font)
+Plat terdeteksi: BIACSTG710

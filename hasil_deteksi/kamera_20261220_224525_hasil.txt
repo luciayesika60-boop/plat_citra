@@ -1,0 +1,8 @@
+Karakter 1: S  (korelasi = 0.449, template font)
+Karakter 2: I  (korelasi = 0.896, template dataset)
+Karakter 3: Z  (korelasi = 0.721, template font)
+Karakter 4: T  (korelasi = 0.626, template font)
+Karakter 5: 3  (korelasi = 0.628, template font)
+Plat terdeteksi: SIZT3
+Plat sebenarnya: A8127J
+Precision = 0.000 | Recall = 0.000 | F1 = 0.000

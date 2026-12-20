@@ -1,0 +1,11 @@
+Karakter 1: B  (korelasi = 0.923, template dataset)
+Karakter 2: 6  (korelasi = 0.967, template dataset)
+Karakter 3: 3  (korelasi = 0.968, template dataset)
+Karakter 4: 4  (korelasi = 0.953, template dataset)
+Karakter 5: 9  (korelasi = 0.951, template dataset)
+Karakter 6: I  (korelasi = 0.843, template dataset)
+Karakter 7: A  (korelasi = 0.952, template dataset)
+Karakter 8: P  (korelasi = 0.879, template dataset)
+Plat terdeteksi: B6349IAP
+Plat sebenarnya: B6349TAP
+Precision = 0.875 | Recall = 0.875 | F1 = 0.875

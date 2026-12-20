@@ -1,0 +1,11 @@
+Karakter 1: A  (korelasi = 0.863, template dataset)
+Karakter 2: Q  (korelasi = 0.835, template dataset)
+Karakter 3: 8  (korelasi = 0.950, template dataset)
+Karakter 4: 7  (korelasi = 0.915, template dataset)
+Karakter 5: 4  (korelasi = 0.931, template dataset)
+Karakter 6: 6  (korelasi = 0.922, template dataset)
+Karakter 7: O  (korelasi = 0.488, template font)
+Karakter 8: F  (korelasi = 0.934, template dataset)
+Plat terdeteksi: AQ8746OF
+Plat sebenarnya: AD8746OF
+Precision = 0.875 | Recall = 0.875 | F1 = 0.875

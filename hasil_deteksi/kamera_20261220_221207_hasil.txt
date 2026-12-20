@@ -1,0 +1,10 @@
+Karakter 1: F  (korelasi = 0.915, template dataset)
+Karakter 2: 6  (korelasi = 0.934, template dataset)
+Karakter 3: 7  (korelasi = 0.975, template dataset)
+Karakter 4: 9  (korelasi = 0.933, template dataset)
+Karakter 5: 7  (korelasi = 0.968, template dataset)
+Karakter 6: B  (korelasi = 0.801, template dataset)
+Karakter 7: B  (korelasi = 0.864, template dataset)
+Plat terdeteksi: F6797BB
+Plat sebenarnya: AB6362YX
+Precision = 0.143 | Recall = 0.125 | F1 = 0.133

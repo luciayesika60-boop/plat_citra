@@ -1,0 +1,11 @@
+Karakter 1: B  (korelasi = 0.846, template dataset)
+Karakter 2: 1  (korelasi = 0.923, template font)
+Karakter 3: 3  (korelasi = 0.945, template font)
+Karakter 4: 6  (korelasi = 0.961, template font)
+Karakter 5: 6  (korelasi = 0.987, template font)
+Karakter 6: B  (korelasi = 0.863, template dataset)
+Karakter 7: C  (korelasi = 0.904, template dataset)
+Karakter 8: Q  (korelasi = 0.896, template font)
+Plat terdeteksi: B1366BCQ
+Plat sebenarnya: B1366BLQ
+Precision = 0.875 | Recall = 0.875 | F1 = 0.875

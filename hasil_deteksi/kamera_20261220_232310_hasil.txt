@@ -1,0 +1,13 @@
+Karakter 1: I  (korelasi = 0.833, template dataset)
+Karakter 2: B  (korelasi = 0.962, template dataset)
+Karakter 3: 1  (korelasi = 0.980, template dataset)
+Karakter 4: 2  (korelasi = 0.975, template dataset)
+Karakter 5: 7  (korelasi = 0.975, template dataset)
+Karakter 6: 6  (korelasi = 0.938, template dataset)
+Karakter 7: I  (korelasi = 0.802, template dataset)
+Karakter 8: J  (korelasi = 0.953, template dataset)
+Karakter 9: H  (korelasi = 0.960, template dataset)
+Karakter 10: O  (korelasi = 0.542, template font)
+Plat terdeteksi: IB1276IJHO
+Plat sebenarnya: B1276TJH
+Precision = 0.700 | Recall = 0.875 | F1 = 0.778

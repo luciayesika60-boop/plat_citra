@@ -1,0 +1,8 @@
+Karakter 1: F  (korelasi = 0.336, template font)
+Karakter 2: 0  (korelasi = 0.924, template dataset)
+Karakter 3: 9  (korelasi = 0.435, template font)
+Karakter 4: 4  (korelasi = 0.976, template dataset)
+Karakter 5: 2  (korelasi = 0.946, template dataset)
+Plat terdeteksi: F0942
+Plat sebenarnya: B11VAN
+Precision = 0.000 | Recall = 0.000 | F1 = 0.000

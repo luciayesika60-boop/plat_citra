@@ -1,0 +1,11 @@
+Karakter 1: I  (korelasi = 0.796, template dataset)
+Karakter 2: 5  (korelasi = 0.934, template dataset)
+Karakter 3: 4  (korelasi = 0.949, template dataset)
+Karakter 4: 9  (korelasi = 0.814, template dataset)
+Karakter 5: 8  (korelasi = 0.946, template dataset)
+Karakter 6: 4  (korelasi = 0.510, template font)
+Karakter 7: 7  (korelasi = 0.768, template dataset)
+Karakter 8: 9  (korelasi = 0.391, template font)
+Plat terdeteksi: I5498479
+Plat sebenarnya: K5347QR
+Precision = 0.375 | Recall = 0.429 | F1 = 0.400

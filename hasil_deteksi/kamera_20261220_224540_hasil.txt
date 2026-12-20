@@ -1,0 +1,6 @@
+Karakter 1: D  (korelasi = 0.589, template font)
+Karakter 2: 8  (korelasi = 0.935, template dataset)
+Karakter 3: X  (korelasi = 0.399, template font)
+Plat terdeteksi: D8X
+Plat sebenarnya: B1877TJV
+Precision = 0.333 | Recall = 0.125 | F1 = 0.182

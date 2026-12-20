@@ -1,0 +1,8 @@
+Karakter 1: I  (korelasi = 0.792, template dataset)
+Karakter 2: 2  (korelasi = 0.961, template dataset)
+Karakter 3: 4  (korelasi = 0.967, template dataset)
+Karakter 4: 6  (korelasi = 0.924, template dataset)
+Karakter 5: 1  (korelasi = 0.948, template dataset)
+Karakter 6: X  (korelasi = 0.842, template dataset)
+Karakter 7: R  (korelasi = 0.883, template dataset)
+Plat terdeteksi: I2461XR

@@ -1,0 +1,10 @@
+Karakter 1: B  (korelasi = 0.866, template dataset)
+Karakter 2: 0  (korelasi = 0.266, template font)
+Karakter 3: 0  (korelasi = 0.932, template dataset)
+Karakter 4: 2  (korelasi = 0.922, template dataset)
+Karakter 5: 8  (korelasi = 0.918, template dataset)
+Karakter 6: D  (korelasi = 0.814, template dataset)
+Karakter 7: O  (korelasi = 0.751, template dataset)
+Plat terdeteksi: B0028DO
+Plat sebenarnya: B1028QO
+Precision = 0.714 | Recall = 0.714 | F1 = 0.714

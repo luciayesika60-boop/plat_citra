@@ -1,0 +1,9 @@
+Karakter 1: B  (korelasi = 0.897, template dataset)
+Karakter 2: 1  (korelasi = 0.987, template dataset)
+Karakter 3: I  (korelasi = 0.817, template dataset)
+Karakter 4: Y  (korelasi = 0.607, template font)
+Karakter 5: K  (korelasi = 0.487, template font)
+Karakter 6: H  (korelasi = 0.788, template dataset)
+Plat terdeteksi: B1IYKH
+Plat sebenarnya: B11VAN
+Precision = 0.333 | Recall = 0.333 | F1 = 0.333

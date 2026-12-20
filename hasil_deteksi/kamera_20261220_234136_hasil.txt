@@ -1,0 +1,11 @@
+Karakter 1: I  (korelasi = 0.833, template dataset)
+Karakter 2: 6  (korelasi = 0.839, template dataset)
+Karakter 3: 2  (korelasi = 0.845, template dataset)
+Karakter 4: 7  (korelasi = 0.950, template dataset)
+Karakter 5: 7  (korelasi = 0.962, template dataset)
+Karakter 6: C  (korelasi = 0.915, template dataset)
+Karakter 7: H  (korelasi = 0.951, template dataset)
+Karakter 8: I  (korelasi = 0.635, template font)
+Plat terdeteksi: I6277CHI
+Plat sebenarnya: T
+Precision = 0.000 | Recall = 0.000 | F1 = 0.000

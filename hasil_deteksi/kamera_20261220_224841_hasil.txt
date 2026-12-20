@@ -1,0 +1,11 @@
+Karakter 1: J  (korelasi = 0.440, template font)
+Karakter 2: D  (korelasi = 0.878, template dataset)
+Karakter 3: 8  (korelasi = 0.872, template dataset)
+Karakter 4: 7  (korelasi = 0.816, template dataset)
+Karakter 5: 4  (korelasi = 0.936, template dataset)
+Karakter 6: 6  (korelasi = 0.928, template dataset)
+Karakter 7: Z  (korelasi = 0.423, template font)
+Karakter 8: F  (korelasi = 0.889, template dataset)
+Plat terdeteksi: JD8746ZF
+Plat sebenarnya: AD8746OF
+Precision = 0.750 | Recall = 0.750 | F1 = 0.750

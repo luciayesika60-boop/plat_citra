@@ -1,0 +1,11 @@
+Karakter 1: A  (korelasi = 0.817, template dataset)
+Karakter 2: G  (korelasi = 0.860, template dataset)
+Karakter 3: 7  (korelasi = 0.925, template dataset)
+Karakter 4: 0  (korelasi = 0.842, template dataset)
+Karakter 5: 7  (korelasi = 0.966, template dataset)
+Karakter 6: 8  (korelasi = 0.930, template dataset)
+Karakter 7: U  (korelasi = 0.962, template dataset)
+Karakter 8: I  (korelasi = 0.866, template dataset)
+Plat terdeteksi: AG7078UI
+Plat sebenarnya: AG7078UI
+Precision = 1.000 | Recall = 1.000 | F1 = 1.000

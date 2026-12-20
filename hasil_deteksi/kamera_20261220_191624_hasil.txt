@@ -1,0 +1,9 @@
+Karakter 1: B  (korelasi = 0.502, template font)
+Karakter 2: E  (korelasi = 0.640, template font)
+Karakter 3: 6  (korelasi = 0.918, template dataset)
+Karakter 4: 5  (korelasi = 0.936, template dataset)
+Karakter 5: 4  (korelasi = 0.933, template dataset)
+Karakter 6: 3  (korelasi = 0.521, template font)
+Karakter 7: O  (korelasi = 0.531, template font)
+Karakter 8: E  (korelasi = 0.940, template dataset)
+Plat terdeteksi: BE6543OE

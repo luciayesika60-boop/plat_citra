@@ -1,0 +1,11 @@
+Karakter 1: B  (korelasi = 0.985, template dataset)
+Karakter 2: 1  (korelasi = 0.969, template dataset)
+Karakter 3: 9  (korelasi = 0.971, template dataset)
+Karakter 4: 3  (korelasi = 0.948, template dataset)
+Karakter 5: 9  (korelasi = 0.941, template dataset)
+Karakter 6: F  (korelasi = 0.969, template dataset)
+Karakter 7: R  (korelasi = 0.864, template dataset)
+Karakter 8: A  (korelasi = 0.916, template dataset)
+Plat terdeteksi: B1939FRA
+Plat sebenarnya: B1939FRA
+Precision = 1.000 | Recall = 1.000 | F1 = 1.000

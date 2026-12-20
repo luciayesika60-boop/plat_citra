@@ -1,0 +1,11 @@
+Karakter 1: A  (korelasi = 0.918, template dataset)
+Karakter 2: D  (korelasi = 0.948, template dataset)
+Karakter 3: 9  (korelasi = 0.861, template dataset)
+Karakter 4: 0  (korelasi = 0.965, template dataset)
+Karakter 5: 1  (korelasi = 0.970, template dataset)
+Karakter 6: 9  (korelasi = 0.915, template dataset)
+Karakter 7: I  (korelasi = 0.964, template dataset)
+Karakter 8: U  (korelasi = 0.783, template dataset)
+Plat terdeteksi: AD9019IU
+Plat sebenarnya: AD9091IU
+Precision = 0.875 | Recall = 0.875 | F1 = 0.875

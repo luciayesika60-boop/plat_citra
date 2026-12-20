@@ -1,0 +1,11 @@
+Karakter 1: T  (korelasi = 0.666, template font)
+Karakter 2: 6  (korelasi = 0.837, template dataset)
+Karakter 3: 2  (korelasi = 0.811, template dataset)
+Karakter 4: 7  (korelasi = 0.924, template dataset)
+Karakter 5: 7  (korelasi = 0.937, template dataset)
+Karakter 6: C  (korelasi = 0.911, template dataset)
+Karakter 7: H  (korelasi = 0.913, template dataset)
+Karakter 8: J  (korelasi = 0.365, template font)
+Plat terdeteksi: T6277CHJ
+Plat sebenarnya: T6277CH
+Precision = 0.875 | Recall = 1.000 | F1 = 0.933

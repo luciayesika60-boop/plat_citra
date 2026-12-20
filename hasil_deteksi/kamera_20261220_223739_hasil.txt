@@ -1,0 +1,10 @@
+Karakter 1: F  (korelasi = 0.950, template dataset)
+Karakter 2: 6  (korelasi = 0.945, template dataset)
+Karakter 3: 0  (korelasi = 0.927, template dataset)
+Karakter 4: 2  (korelasi = 0.959, template dataset)
+Karakter 5: 0  (korelasi = 0.914, template dataset)
+Karakter 6: B  (korelasi = 0.878, template dataset)
+Karakter 7: U  (korelasi = 0.916, template dataset)
+Plat terdeteksi: F6020BU
+Plat sebenarnya: F6020BU
+Precision = 1.000 | Recall = 1.000 | F1 = 1.000

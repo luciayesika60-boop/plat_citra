@@ -1,0 +1,11 @@
+Karakter 1: B  (korelasi = 0.952, template dataset)
+Karakter 2: 1  (korelasi = 0.946, template dataset)
+Karakter 3: 5  (korelasi = 0.920, template dataset)
+Karakter 4: 0  (korelasi = 0.978, template dataset)
+Karakter 5: 9  (korelasi = 0.811, template dataset)
+Karakter 6: F  (korelasi = 0.990, template dataset)
+Karakter 7: M  (korelasi = 0.880, template dataset)
+Karakter 8: V  (korelasi = 0.572, template font)
+Plat terdeteksi: B1509FMV
+Plat sebenarnya: B1276TJH
+Precision = 0.250 | Recall = 0.250 | F1 = 0.250

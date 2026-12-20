@@ -1,0 +1,11 @@
+Karakter 1: R  (korelasi = 0.652, template font)
+Karakter 2: 6  (korelasi = 0.894, template dataset)
+Karakter 3: 6  (korelasi = 0.849, template dataset)
+Karakter 4: 3  (korelasi = 0.881, template dataset)
+Karakter 5: 7  (korelasi = 0.981, template dataset)
+Karakter 6: W  (korelasi = 0.439, template font)
+Karakter 7: F  (korelasi = 0.767, template dataset)
+Karakter 8: J  (korelasi = 0.523, template font)
+Plat terdeteksi: R6637WFJ
+Plat sebenarnya: R6637MP
+Precision = 0.625 | Recall = 0.714 | F1 = 0.667

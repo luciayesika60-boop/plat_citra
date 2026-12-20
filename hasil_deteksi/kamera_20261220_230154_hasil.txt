@@ -1,0 +1,9 @@
+Karakter 1: B  (korelasi = 0.779, template dataset)
+Karakter 2: 1  (korelasi = 0.853, template font)
+Karakter 3: 1  (korelasi = 0.774, template dataset)
+Karakter 4: 8  (korelasi = 0.755, template dataset)
+Karakter 5: G  (korelasi = 0.904, template font)
+Karakter 6: Y  (korelasi = 0.751, template dataset)
+Plat terdeteksi: B118GY
+Plat sebenarnya: B118GY
+Precision = 1.000 | Recall = 1.000 | F1 = 1.000

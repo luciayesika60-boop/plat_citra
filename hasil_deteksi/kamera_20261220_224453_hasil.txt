@@ -1,0 +1,11 @@
+Karakter 1: B  (korelasi = 0.799, template dataset)
+Karakter 2: 1  (korelasi = 0.950, template dataset)
+Karakter 3: 1  (korelasi = 0.953, template dataset)
+Karakter 4: 6  (korelasi = 0.874, template dataset)
+Karakter 5: 0  (korelasi = 0.958, template dataset)
+Karakter 6: R  (korelasi = 0.923, template dataset)
+Karakter 7: F  (korelasi = 0.928, template dataset)
+Karakter 8: K  (korelasi = 0.769, template dataset)
+Plat terdeteksi: B1160RFK
+Plat sebenarnya: B1160RFK
+Precision = 1.000 | Recall = 1.000 | F1 = 1.000

@@ -1,0 +1,9 @@
+Karakter 1: B  (korelasi = 0.958, template dataset)
+Karakter 2: E  (korelasi = 0.946, template dataset)
+Karakter 3: 3  (korelasi = 0.936, template dataset)
+Karakter 4: 7  (korelasi = 0.987, template dataset)
+Karakter 5: 7  (korelasi = 0.984, template dataset)
+Karakter 6: 5  (korelasi = 0.954, template dataset)
+Karakter 7: U  (korelasi = 0.906, template dataset)
+Karakter 8: Q  (korelasi = 0.960, template dataset)
+Plat terdeteksi: BE3775UQ

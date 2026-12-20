@@ -1,0 +1,10 @@
+Karakter 1: R  (korelasi = 0.571, template font)
+Karakter 2: 5  (korelasi = 0.923, template dataset)
+Karakter 3: 8  (korelasi = 0.922, template dataset)
+Karakter 4: 3  (korelasi = 0.937, template dataset)
+Karakter 5: 5  (korelasi = 0.950, template dataset)
+Karakter 6: I  (korelasi = 0.940, template dataset)
+Karakter 7: F  (korelasi = 0.946, template dataset)
+Plat terdeteksi: R5835IF
+Plat sebenarnya: S4073JBO
+Precision = 0.143 | Recall = 0.125 | F1 = 0.133

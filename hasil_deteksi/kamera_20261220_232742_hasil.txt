@@ -1,0 +1,10 @@
+Karakter 1: P  (korelasi = 0.577, template font)
+Karakter 2: 5  (korelasi = 0.944, template dataset)
+Karakter 3: 8  (korelasi = 0.971, template dataset)
+Karakter 4: 3  (korelasi = 0.976, template dataset)
+Karakter 5: 5  (korelasi = 0.942, template dataset)
+Karakter 6: I  (korelasi = 0.981, template dataset)
+Karakter 7: F  (korelasi = 0.963, template dataset)
+Plat terdeteksi: P5835IF
+Plat sebenarnya: K5347QR
+Precision = 0.286 | Recall = 0.286 | F1 = 0.286

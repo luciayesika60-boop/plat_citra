@@ -1,0 +1,11 @@
+Karakter 1: A  (korelasi = 0.937, template dataset)
+Karakter 2: B  (korelasi = 0.979, template dataset)
+Karakter 3: 6  (korelasi = 0.956, template dataset)
+Karakter 4: 7  (korelasi = 0.933, template dataset)
+Karakter 5: 6  (korelasi = 0.972, template dataset)
+Karakter 6: 1  (korelasi = 0.908, template dataset)
+Karakter 7: D  (korelasi = 0.879, template dataset)
+Karakter 8: A  (korelasi = 0.889, template dataset)
+Plat terdeteksi: AB6761DA
+Plat sebenarnya: AB6761QA
+Precision = 0.875 | Recall = 0.875 | F1 = 0.875

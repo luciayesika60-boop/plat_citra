@@ -1,0 +1,11 @@
+Karakter 1: B  (korelasi = 0.858, template dataset)
+Karakter 2: 1  (korelasi = 0.987, template dataset)
+Karakter 3: 0  (korelasi = 0.984, template dataset)
+Karakter 4: 4  (korelasi = 0.950, template dataset)
+Karakter 5: 7  (korelasi = 0.944, template dataset)
+Karakter 6: 6  (korelasi = 0.389, template font)
+Karakter 7: 0  (korelasi = 0.865, template dataset)
+Karakter 8: 8  (korelasi = 0.424, template font)
+Plat terdeteksi: B1047608
+Plat sebenarnya: B1047QO
+Precision = 0.625 | Recall = 0.714 | F1 = 0.667

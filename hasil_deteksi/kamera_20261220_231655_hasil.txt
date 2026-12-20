@@ -1,0 +1,9 @@
+Karakter 1: B  (korelasi = 0.959, template dataset)
+Karakter 2: 1  (korelasi = 0.991, template dataset)
+Karakter 3: 2  (korelasi = 0.972, template dataset)
+Karakter 4: 7  (korelasi = 0.980, template dataset)
+Karakter 5: 8  (korelasi = 0.973, template dataset)
+Karakter 6: E  (korelasi = 0.953, template dataset)
+Plat terdeteksi: B1278E
+Plat sebenarnya: B1278EJ
+Precision = 1.000 | Recall = 0.857 | F1 = 0.923

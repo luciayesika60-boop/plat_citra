@@ -1,0 +1,11 @@
+Karakter 1: B  (korelasi = 0.879, template dataset)
+Karakter 2: 1  (korelasi = 0.951, template dataset)
+Karakter 3: 5  (korelasi = 0.921, template dataset)
+Karakter 4: 9  (korelasi = 0.897, template dataset)
+Karakter 5: 4  (korelasi = 0.959, template dataset)
+Karakter 6: U  (korelasi = 0.956, template dataset)
+Karakter 7: L  (korelasi = 0.961, template dataset)
+Karakter 8: P  (korelasi = 0.807, template dataset)
+Plat terdeteksi: B1594ULP
+Plat sebenarnya: B1594ULP
+Precision = 1.000 | Recall = 1.000 | F1 = 1.000

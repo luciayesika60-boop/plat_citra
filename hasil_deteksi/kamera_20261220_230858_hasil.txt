@@ -1,0 +1,12 @@
+Karakter 1: L  (korelasi = 0.755, template dataset)
+Karakter 2: B  (korelasi = 0.920, template dataset)
+Karakter 3: 1  (korelasi = 0.959, template dataset)
+Karakter 4: 7  (korelasi = 0.979, template dataset)
+Karakter 5: 8  (korelasi = 0.950, template dataset)
+Karakter 6: 6  (korelasi = 0.904, template dataset)
+Karakter 7: U  (korelasi = 0.833, template dataset)
+Karakter 8: J  (korelasi = 0.861, template dataset)
+Karakter 9: I  (korelasi = 0.850, template dataset)
+Plat terdeteksi: LB1786UJI
+Plat sebenarnya: B1786UJT
+Precision = 0.778 | Recall = 0.875 | F1 = 0.824

@@ -1,9 +1,0 @@
-Karakter 1: A  (korelasi = 0.976)
-Karakter 2: B  (korelasi = 0.968)
-Karakter 3: 4  (korelasi = 0.971)
-Karakter 4: 2  (korelasi = 0.961)
-Karakter 5: 6  (korelasi = 0.966)
-Karakter 6: 7  (korelasi = 0.941)
-Karakter 7: X  (korelasi = 0.915)
-Karakter 8: Y  (korelasi = 0.955)
-Plat terdeteksi: AB4267XY

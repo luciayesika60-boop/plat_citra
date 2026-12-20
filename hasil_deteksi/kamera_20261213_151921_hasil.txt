@@ -1,8 +1,0 @@
-Karakter 1: Z  (korelasi = 0.844)
-Karakter 2: 6  (korelasi = 0.831)
-Karakter 3: 8  (korelasi = 0.818)
-Karakter 4: 6  (korelasi = 0.848)
-Karakter 5: 8  (korelasi = 0.847)
-Karakter 6: O  (korelasi = 0.498)
-Karakter 7: E  (korelasi = 0.609)
-Plat terdeteksi: Z6868OE

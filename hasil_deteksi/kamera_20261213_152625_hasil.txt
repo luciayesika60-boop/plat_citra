@@ -1,9 +1,0 @@
-Karakter 1: B  (korelasi = 0.650)
-Karakter 2: 6  (korelasi = 0.865)
-Karakter 3: 2  (korelasi = 0.538)
-Karakter 4: 5  (korelasi = 0.784)
-Karakter 5: 9  (korelasi = 0.704)
-Karakter 6: W  (korelasi = 0.663)
-Karakter 7: F  (korelasi = 0.594)
-Karakter 8: V  (korelasi = 0.594)
-Plat terdeteksi: B6259WFV

@@ -1,8 +1,0 @@
-Karakter 1: K  (korelasi = 0.884)
-Karakter 2: 3  (korelasi = 0.354)
-Karakter 3: 2  (korelasi = 0.925)
-Karakter 4: 3  (korelasi = 0.874)
-Karakter 5: 4  (korelasi = 0.926)
-Karakter 6: A  (korelasi = 0.886)
-Karakter 7: G  (korelasi = 0.826)
-Plat terdeteksi: K3234AG

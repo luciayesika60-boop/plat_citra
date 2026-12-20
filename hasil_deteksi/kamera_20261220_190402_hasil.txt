@@ -1,0 +1,9 @@
+Karakter 1: B  (korelasi = 0.838, template font)
+Karakter 2: L  (korelasi = 0.914, template font)
+Karakter 3: 4  (korelasi = 0.614, template font)
+Karakter 4: 0  (korelasi = 0.917, template font)
+Karakter 5: 0  (korelasi = 0.708, template font)
+Karakter 6: 0  (korelasi = 0.909, template font)
+Karakter 7: A  (korelasi = 0.806, template font)
+Karakter 8: S  (korelasi = 0.903, template font)
+Plat terdeteksi: BL4000AS

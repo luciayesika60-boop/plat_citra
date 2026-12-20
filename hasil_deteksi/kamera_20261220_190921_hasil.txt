@@ -1,0 +1,10 @@
+Karakter 1: I  (korelasi = 0.808, template dataset)
+Karakter 2: B  (korelasi = 0.959, template dataset)
+Karakter 3: 4  (korelasi = 0.970, template dataset)
+Karakter 4: 5  (korelasi = 0.934, template dataset)
+Karakter 5: 7  (korelasi = 0.967, template dataset)
+Karakter 6: 6  (korelasi = 0.964, template dataset)
+Karakter 7: I  (korelasi = 0.781, template dataset)
+Karakter 8: I  (korelasi = 0.810, template dataset)
+Karakter 9: L  (korelasi = 0.970, template dataset)
+Plat terdeteksi: IB4576IIL

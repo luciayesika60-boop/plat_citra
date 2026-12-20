@@ -1,9 +1,0 @@
-Karakter 1: F  (korelasi = 0.699)
-Karakter 2: 6  (korelasi = 0.762)
-Karakter 3: 7  (korelasi = 0.862)
-Karakter 4: 9  (korelasi = 0.784)
-Karakter 5: 7  (korelasi = 0.845)
-Karakter 6: O  (korelasi = 0.725)
-Karakter 7: B  (korelasi = 0.814)
-Karakter 8: I  (korelasi = 0.660)
-Plat terdeteksi: F6797OBI

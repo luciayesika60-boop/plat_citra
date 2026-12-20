@@ -1,0 +1,9 @@
+Karakter 1: B  (korelasi = 0.944, template dataset)
+Karakter 2: 6  (korelasi = 0.840, template dataset)
+Karakter 3: 1  (korelasi = 0.977, template dataset)
+Karakter 4: 4  (korelasi = 0.925, template dataset)
+Karakter 5: 3  (korelasi = 0.918, template dataset)
+Karakter 6: W  (korelasi = 0.925, template dataset)
+Karakter 7: R  (korelasi = 0.871, template dataset)
+Karakter 8: U  (korelasi = 0.969, template dataset)
+Plat terdeteksi: B6143WRU

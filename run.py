@@ -1,45 +1,80 @@
 """Deteksi plat nomor dengan template matching, tampilan GUI seperti Gambar 11 jurnal.
 
-Pemakaian:  python run.py        (sesuai SUMBER_KAMERA)
-            python run.py 0      (kamera nomor 0)
-Alur: arahkan plat ke siku hijau -> Start (langsung dibaca).
+Pemakaian:  python run.py                 (kamera sesuai SUMBER_KAMERA)
+            python run.py 0               (kamera nomor 0)
+            python run.py --bangun        (bangun ulang template dari dataset)
+            python run.py --font=D:\\...\\FE-Schrift.ttf   (lokasi font, jika tidak di folder program)
+
+Alur: arahkan plat ke siku hijau -> Start (segmentasi) -> template matching (baca plat).
+
+PETA PROGRAM KE JURNAL (Sarief dkk., Telekontran 2019)
+  Gambar 2 (flowchart proses)      : Start -> file citra digital -> Pre-processing -> Template Matching -> End
+  Algoritma sistem (hal. 17)       : langkah 1-5, ditandai "[Langkah x.x]" pada komentar di bawah
+  Gambar 5 (flowchart template matching): fungsi template_matching()
+  Bagian yang DITAMBAHKAN di luar jurnal ditandai "[TAMBAHAN]": template dataset, aturan ambang 0,8,
+  luruskan(), tegakkan(), koreksi(), blur Gaussian, dan binerisasi adaptif.
+
+Dua sumber template (urutan pemakaian), masing-masing gambar 42x24 per karakter di satu folder:
+  1. DATASET  : karakter hasil segmentasi foto dataset + label CSV (folder hasil_template_dataset)
+  2. FONT     : karakter dari font FE-Schrift (folder hasil_template_font, dibuat dari file .ttf/.otf)
+Setiap karakter dicocokkan ke template DATASET dulu. Jika korelasi terbaik < AMBANG_DATASET
+(template dataset tidak cocok dengan hasil kamera), karakter dicocokkan ke template FONT.
 """
 import base64
-import math
+import csv
 import sys
+import threading
 import time
-import zlib
+import traceback
 import tkinter as tk
 from pathlib import Path
 from tkinter import messagebox
 
 import cv2
 import numpy as np
+from PIL import Image, ImageDraw, ImageFont
 
-# KAMERA: isi nomor kamera (0, 1, 2) atau alamat DroidCam dari HP, contoh:
+# ====================== KONFIGURASI ======================
+# KAMERA: nomor kamera (0, 1, 2) atau alamat DroidCam dari HP, contoh:
 # SUMBER_KAMERA = "http://192.168.1.5:4747/video"
 SUMBER_KAMERA = 0
 
+# DATASET untuk template: folder foto + file label CSV (kolom nama file dan teks plat)
+DATASET_DIR = Path(r"D:\Kuliah Maody\Semester 5\pemroresan citra\New folder\plat_citra\dataset\dataset")
+DATASET_CSV = DATASET_DIR.parent / "label (2).csv"
+KOLOM_FILE, KOLOM_PLAT = None, None   # isi nama kolom CSV jika deteksi otomatis salah
+MAKS_PER_KARAKTER = 30                # jumlah maksimum template dataset per karakter
+MAKS_FOTO_DATASET = 300               # batas jumlah foto yang diproses saat membangun template
+LEBAR_MAKS_DATASET = 800              # foto dataset yang lebih lebar dari ini diperkecil (lebih cepat)
+
+AMBANG_DATASET = 0.80   # korelasi minimum agar hasil template dataset dipakai (selain itu -> font)
+FONT_FE = None          # isi lokasi file font FE-Schrift, atau biarkan None (dicari di folder program)
+
 TINGGI, LEBAR = 42, 24
 KARAKTER = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
-FOLDER_TEMPLATE = Path(__file__).parent / "hasil_template"
-FOLDER_HASIL = Path(__file__).parent / "hasil_deteksi"
-
-#BINERISASI (MENGHITAMKAN LATAR DAN MEMUTIHKAN KARAKTER) 
-def binerisasi(gray):
-    """Ubah ke citra biner dengan karakter putih dan latar hitam."""
-    _, biner = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
-    if np.mean(biner == 255) > 0.5:  # latar terang -> dibalik
-        biner = cv2.bitwise_not(biner)
-    return biner
+FOLDER = Path(__file__).parent
+FOLDER_TEMPLATE_DATASET = FOLDER / "hasil_template_dataset"
+FOLDER_TEMPLATE_FONT = FOLDER / "hasil_template_font"   # hanya untuk dilihat/diperiksa
+FOLDER_HASIL = FOLDER / "hasil_deteksi"
+EKSTENSI_FOTO = (".jpg", ".jpeg", ".png", ".bmp", ".webp")
+# =========================================================
 
 
+# ---------------------------------------------------------------- pengolahan citra dasar
 def normalisasi(biner):
-    """Potong pas ke karakter, lalu taruh di kanvas 42x24 tanpa mengubah rasio."""
+    """[Langkah 3.2] Resize citra karakter hasil segmentasi ke ukuran 42 x 24.
+
+    Jurnal: ukuran citra target harus SAMA dengan ukuran citra template di basis data, karena template
+    matching membandingkan piksel pada koordinat yang sama (hal. 18, sebelum Gambar 5). Input flowchart
+    Gambar 5 adalah "Citra dengan ukuran [42 24]" = keluaran fungsi ini.
+    Catatan: karakter dipotong pas dulu (crop), lalu ditaruh di kanvas 42x24 tanpa mengubah rasio.
+    Fungsi yang sama dipakai untuk template dataset, template font, dan karakter dari kamera,
+    sehingga ketiganya berukuran sama (42 tinggi x 24 lebar).
+    """
     y, x = np.nonzero(biner)
     if len(x) == 0:
         return np.zeros((TINGGI, LEBAR), np.uint8)
-    potong = biner[y.min():y.max() + 1, x.min():x.max() + 1]
+    potong = biner[y.min():y.max() + 1, x.min():x.max() + 1]  # crop pas karakter
     h, w = potong.shape
     hb = TINGGI - 2
     # regangkan selebar kanvas; karakter sangat ramping (1, I) tidak diregangkan
@@ -51,131 +86,15 @@ def normalisasi(biner):
     return kanvas
 
 
-def gambar_teks(teks, ukuran=(120, 100)):
-    img = np.zeros(ukuran, np.uint8)
-    cv2.putText(img, teks, (10, 90), cv2.FONT_HERSHEY_SIMPLEX, 3, 255, 8)
-    return img
-
-
-# bentuk karakter bergaya plat: deretan titik pada kisi lebar 0-4, tinggi 0-8
-BENTUK = {
- "0": ["10 30 41 47 38 18 07 01 10"], "1": ["02 20 28", "08 48"], "2": ["01 10 30 41 43 08 48"],
- "3": ["01 10 30 41 43 34 14", "34 45 47 38 18 07"], "4": ["30 06 46", "30 38"],
- "5": ["40 00 03 33 44 47 38 18 07"], "6": ["41 30 10 01 07 18 38 47 44 33 13 04"],
- "7": ["00 40 18"], "8": ["10 30 41 43 34 14 03 01 10", "14 05 07 18 38 47 45 34"],
- "9": ["44 35 15 04 01 10 30 41 47 38 18 07"],
- "A": ["08 11 20 31 48", "05 45"], "B": ["00 08 38 47 45 34 04", "00 30 41 43 34"],
- "C": ["41 30 10 01 07 18 38 47"], "D": ["00 08 28 46 42 20 00"],
- "E": ["40 00 08 48", "04 34"], "F": ["40 00 08", "04 34"],
- "G": ["41 30 10 01 07 18 38 47 44 24"], "H": ["00 08", "40 48", "04 44"],
- "I": ["20 28"], "J": ["40 47 38 18 07"], "K": ["00 08", "40 05", "23 48"],
- "L": ["00 08 48"], "M": ["08 00 24 40 48"], "N": ["08 00 48 40"],
- "O": ["10 30 41 47 38 18 07 01 10"], "P": ["08 00 30 41 43 34 04"],
- "Q": ["10 30 41 47 38 18 07 01 10", "25 48"], "R": ["08 00 30 41 43 34 04", "24 48"],
- "S": ["41 30 10 01 03 14 34 45 47 38 18 07"], "T": ["00 40", "20 28"],
- "U": ["00 07 18 38 47 40"], "V": ["00 28 40"], "W": ["00 18 24 38 40"],
- "X": ["00 48", "40 08"], "Y": ["00 24 40", "24 28"], "Z": ["00 40 08 48"],
-}
-
-
-def gambar_plat(c, tebal=22):
-    """Template karakter tinggi dan ramping seperti huruf pada plat."""
-    img = np.zeros((200, 130), np.uint8)
-    for garis in BENTUK[c]:
-        titik = np.array([(20 + int(p[0]) * 22, 20 + int(p[1]) * 20) for p in garis.split()])
-        cv2.polylines(img, [titik], False, 255, tebal)
-    return img
-
-
-def buat_template():
-    """Buat template per karakter (A-Z, 0-9) yang belum ada di folder."""
-    FOLDER_TEMPLATE.mkdir(exist_ok=True)
-    for c in KARAKTER:
-        berkas = FOLDER_TEMPLATE / f"{c}.png"
-        if not berkas.exists():  # template milik sendiri tidak ditimpa
-            cv2.imwrite(str(berkas), normalisasi(gambar_teks(c)))
-        for nama, tebal in (("plat", 22), ("tipis", 14), ("tebal", 30)):
-            berkas = FOLDER_TEMPLATE / f"{c}_{nama}.png"
-            if not berkas.exists():
-                cv2.imwrite(str(berkas), normalisasi(gambar_plat(c, tebal)))
-
-
-DATA_FONT = (
-    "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")
-
-
-def template_font():
-    """Template dari 3 font (Liberation Sans Narrow dan DejaVu), ukuran 42x24."""
-    bit = np.unpackbits(np.frombuffer(zlib.decompress(base64.b64decode(DATA_FONT)), np.uint8))
-    citra = bit.reshape(-1, TINGGI, LEBAR) * 255
-    return [(KARAKTER[i % 36], c) for i, c in enumerate(citra)]
-
-
-def muat_template():
-    """Basis data template berupa daftar (label, citra)."""
-    buat_template()
-    data = []
-    for f in sorted(FOLDER_TEMPLATE.glob("*.png")):
-        gray = cv2.imread(str(f), cv2.IMREAD_GRAYSCALE)
-        if gray is None:
-            continue
-        _, biner = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
-        tepi = np.concatenate([biner[0], biner[-1], biner[:, 0], biner[:, -1]])
-        if tepi.mean() > 127:  # latar putih -> dibalik
-            biner = cv2.bitwise_not(biner)
-        data.append((f.stem[0].upper(), normalisasi(biner)))
-    return data + template_font()
-
-
 def korelasi(a, b):
-    """r = sum((A-mA)(B-mB)) / sqrt(sum((A-mA)^2) * sum((B-mB)^2))"""
+    """Nilai korelasi dua citra berukuran sama (setara corr2 pada MATLAB).
+
+    Flowchart Gambar 5, kotak "Menghitung Nilai Korelasi Citra Template" dan
+    "Mengkorelasikan Citra Template dengan Citra ke-N":
+        r = sum((A-mA)(B-mB)) / sqrt(sum((A-mA)^2) * sum((B-mB)^2))
+    A = citra target, B = citra template, mA dan mB = rata-rata piksel.
+    Piksel dibandingkan pada koordinat yang sama. Hasil -1..1, makin dekat 1 makin mirip.
+    """
     a = a.astype(float) - a.mean()
     b = b.astype(float) - b.mean()
     penyebut = np.sqrt((a * a).sum() * (b * b).sum())
@@ -183,21 +102,118 @@ def korelasi(a, b):
 
 
 def template_matching(karakter, templates):
-    """Mengikuti flowchart: ulangi K = 1..N, simpan korelasi, ambil maksimum."""
+    """Template matching correlation untuk SATU karakter, mengikuti flowchart Gambar 5 jurnal.
+
+    Kotak/panah flowchart Gambar 5            -> baris kode di bawah
+      Start                                   -> masuk fungsi
+      Input "Citra dengan ukuran [42 24]"     -> parameter `karakter` (hasil normalisasi 42x24)
+      "Inisialisasi hasil citra = N"          -> N = jumlah citra template; `matriks_korelasi` (N nilai)
+      "Inisialisasi K = 1"                    -> K = 1
+      "Memanggil Citra Template"              -> citra_template = templates[K-1]
+      "Menghitung Nilai Korelasi Citra Template" dan
+      "Mengkorelasikan Citra Template dengan Citra ke-N"
+                                              -> korelasi(karakter, citra_template)
+      Output "Matriks Nilai Korelasi"         -> matriks_korelasi[K-1] = nilai korelasi
+      Keputusan "K = N ?"  Tidak -> K = K + 1 (ulangi), Ya -> End
+                                              -> if K == N: break, else K += 1
+    [Langkah 3.3] membandingkan dengan semua citra di basis data template.
+    [Langkah 3.4] mengambil karakter template dengan nilai korelasi PALING BESAR.
+
+    `templates` = daftar (karakter, citra 42x24). Keluaran: (karakter terbaik, nilai korelasinya).
+    """
     N = len(templates)
-    matriks = np.zeros(N)
-    K = 0  # indeks Python mulai dari 0
-    while K < N:
-        matriks[K] = korelasi(karakter, templates[K][1])
-        K += 1
-    terbaik = int(np.argmax(matriks))
-    return templates[terbaik][0], matriks[terbaik]
+    if N == 0:
+        return "", -1.0
+    matriks_korelasi = np.zeros(N)           # Inisialisasi hasil (N nilai korelasi)
+    K = 1                                    # Inisialisasi K = 1
+    while True:
+        citra_template = templates[K - 1][1]                      # Memanggil citra template ke-K
+        matriks_korelasi[K - 1] = korelasi(karakter, citra_template)  # Hitung/kolerasikan -> matriks
+        if K == N:                           # Keputusan K = N ?  Ya -> End
+            break
+        K = K + 1                            # Tidak -> K = K + 1, kembali menghitung korelasi
+    terbaik = int(np.argmax(matriks_korelasi))   # [Langkah 3.4] korelasi terbesar
+    return templates[terbaik][0], float(matriks_korelasi[terbaik])
 
 
+# ---------------------------------------------------------------- TEMPLATE 1: FONT FE-SCHRIFT
+def cari_font(argumen=()):
+    """Cari file font FE-Schrift: dari --font=..., konstanta FONT_FE, atau folder program."""
+    for a in argumen:
+        if a.startswith("--font="):
+            p = Path(a[7:].strip('"'))
+            return p if p.exists() else None
+    if FONT_FE and Path(FONT_FE).exists():
+        return Path(FONT_FE)
+    for f in sorted(FOLDER.iterdir()):
+        nama = f.stem.lower().replace("-", "").replace("_", "").replace(" ", "")
+        if f.suffix.lower() in (".ttf", ".otf") and ("feschrift" in nama or "fefont" in nama):
+            return f
+    return None
+
+
+def template_font_fe(berkas_font):
+    """Buat BASIS DATA TEMPLATE ke-2 dari font FE-Schrift: A-Z dan 0-9, tiap karakter 42x24.
+
+    Jurnal (hal. 18): basis data template berisi 36 karakter (26 huruf A-Z + 10 angka 0-9).
+    Tiap huruf dirender dari font, dibinerkan, dipotong pas ke karakter, lalu di-resize 42x24
+    (normalisasi) agar ukurannya sama dengan citra target. [TAMBAHAN] 3 ketebalan goresan
+    (normal, tebal, tebal2) supaya tahan terhadap perbedaan tebal tipis karakter di kamera.
+    """
+    font = ImageFont.truetype(str(berkas_font), 160)
+    FOLDER_TEMPLATE_FONT.mkdir(exist_ok=True)
+    for lama in FOLDER_TEMPLATE_FONT.glob("*.png"):  # buat ulang dari awal
+        lama.unlink()
+    data = []
+    for c in KARAKTER:
+        for nama, tebal in (("normal", 0), ("tebal", 3), ("tebal2", 6)):
+            # kanvas dihitung dari ukuran huruf sebenarnya supaya tidak terpotong, apa pun metrik font
+            kiri, atas, kanan, bawah = font.getbbox(c, stroke_width=tebal)
+            img = Image.new("L", (max(1, kanan - kiri) + 40, max(1, bawah - atas) + 40), 0)
+            ImageDraw.Draw(img).text((20 - kiri, 20 - atas), c, font=font, fill=255,
+                                     stroke_width=tebal, stroke_fill=255)
+            biner = cv2.threshold(np.asarray(img), 127, 255, cv2.THRESH_BINARY)[1]
+            if not biner.any():
+                continue  # font tidak punya karakter ini
+            citra = normalisasi(biner)
+            data.append((c, citra))
+            cv2.imwrite(str(FOLDER_TEMPLATE_FONT / f"{c}_{nama}.png"), citra)
+    return data
+
+
+def muat_template_font(berkas_font, paksa=False):
+    """Muat template font dari folder hasil_template_font (gambar 42x24 per karakter).
+
+    Folder dibuat dari file font jika masih kosong atau paksa=True (--bangun).
+    Sama seperti template dataset: yang dipakai untuk pencocokan adalah gambar di folder.
+    """
+    berkas = sorted(FOLDER_TEMPLATE_FONT.glob("*.png")) if FOLDER_TEMPLATE_FONT.exists() else []
+    if paksa or not berkas:
+        template_font_fe(berkas_font)
+        berkas = sorted(FOLDER_TEMPLATE_FONT.glob("*.png"))
+    data = []
+    for f in berkas:
+        gray = _baca_gray(f)
+        if gray is None or f.stem[0].upper() not in KARAKTER:
+            continue
+        data.append((f.stem[0].upper(), cv2.threshold(gray, 127, 255, cv2.THRESH_BINARY)[1]))
+    return data
+
+
+# ---------------------------------------------------------------- segmentasi (dipakai kamera dan dataset)
 def cari_baris(biner):
-    """Dari satu citra biner, ambil komponen yang sejajar dan sama tinggi (deretan karakter)."""
+    """[Langkah 2.4 dan 2.5] Hapus bagian citra biner yang bukan karakter, lalu beri label.
+
+    - Pelabelan (2.5): connectedComponentsWithStats memberi nomor tiap objek putih. Jurnal: jumlah
+      label = jumlah karakter yang terdeteksi pada plat.
+    - Penghapusan noise (2.4): objek dibuang jika terlalu kecil, menempel tepi citra, bentuknya tidak
+      mirip karakter, atau tidak sejajar/tidak sama tinggi dengan karakter lain (deretan karakter).
+      Jurnal (hal. 24): objek kecil diabaikan dengan ambang jumlah piksel; di sini ambangnya
+      berupa tinggi minimum dan rasio lebar-tinggi.
+    Hasil: citra label dan daftar deretan kandidat (tiap deretan = 2-10 kotak karakter).
+    """
     H, W = biner.shape
-    n, label, stat, _ = cv2.connectedComponentsWithStats(biner)
+    n, label, stat, _ = cv2.connectedComponentsWithStats(biner)  # pelabelan komponen
     calon = []
     for i in range(1, n):
         x, y, w, h, luas = stat[i]
@@ -205,6 +221,8 @@ def cari_baris(biner):
         if (not menempel_tepi and h >= max(12, 0.12 * H) and 0.08 * h <= w <= 1.2 * h
                 and 0.15 <= luas / (w * h) <= 0.95):
             calon.append((x, y, w, h, i))
+    if len(calon) > 80:  # foto berisik: ambil 80 objek tertinggi saja supaya tidak lambat
+        calon = sorted(calon, key=lambda c: -c[3])[:80]
     baris = []
     for acuan in calon:
         _, ay, _, ah, _ = acuan
@@ -216,9 +234,14 @@ def cari_baris(biner):
 
 
 def segmentasi(gray, templates):
-    """Coba beberapa cara binerisasi, pakai deretan yang paling mirip karakter.
+    """[Langkah 2.3, 2.4, 2.5 dan 3.1] Binerisasi, hapus bukan karakter, beri label, segmentasi.
 
-    Hasil: citra biner plat dan daftar kotak karakter, urut dari kiri.
+    - 2.3 ubah citra grayscale ke citra biner (nilai piksel hanya 0 dan 1/255).
+      [TAMBAHAN] dicoba 4 cara (Otsu dan adaptif, plat gelap dan plat terang); dipilih deretan yang
+      paling mirip karakter berdasarkan nilai korelasi terhadap template (template font).
+    - 2.4 dan 2.5 dilakukan oleh cari_baris().
+    - 3.1 segmentasi: hanya objek berlabel yang lolos yang dipertahankan, urut dari kiri ke kanan.
+    Hasil: citra biner bersih dan daftar kotak (x, y, lebar, tinggi) tiap karakter.
     """
     blok = max(15, gray.shape[0] // 3) | 1
     pilihan = []
@@ -228,6 +251,7 @@ def segmentasi(gray, templates):
         pilihan.append(cv2.adaptiveThreshold(
             gray, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C, jenis, blok, geser))
 
+    M = _matriks_template(templates)  # perhitungan korelasi versi cepat (hanya untuk memilih deretan)
     terbaik, skor_terbaik = (pilihan[0], []), 0.0
     for biner in pilihan:
         label, semua_baris = cari_baris(biner)
@@ -235,7 +259,7 @@ def segmentasi(gray, templates):
             skor = 0.0
             for x, y, w, h, i in baris:
                 citra = np.where(label[y:y + h, x:x + w] == i, 255, 0).astype(np.uint8)
-                nilai = template_matching(normalisasi(citra), templates)[1]
+                nilai = _korelasi_maks(normalisasi(citra), M)
                 skor += max(0.0, nilai - 0.7) * h  # karakter besar & mirip diutamakan
             if skor > skor_terbaik:
                 bersih = np.zeros_like(biner)
@@ -245,8 +269,69 @@ def segmentasi(gray, templates):
     return terbaik
 
 
-def luruskan(biner, kotak, templates):
-    """Putar citra supaya deretan karakter mendatar."""
+_CACHE_M = {"ref": None, "n": -1, "M": None}
+
+
+def _matriks_template(templates):
+    """Template dinormalkan (rata-rata 0, panjang 1) menjadi satu matriks, disimpan sementara.
+
+    Dipakai HANYA untuk memilih deretan karakter saat segmentasi (bukan untuk mengenali huruf).
+    Korelasi dua citra = perkalian titik dua vektor yang sudah dinormalkan, hasilnya sama dengan
+    korelasi(), tetapi dihitung untuk semua template sekaligus sehingga jauh lebih cepat.
+    """
+    if _CACHE_M["ref"] is not templates or _CACHE_M["n"] != len(templates):
+        M = np.array([t[1].astype(np.float32).ravel() for t in templates]).reshape(len(templates), -1)
+        M -= M.mean(axis=1, keepdims=True)
+        panjang = np.linalg.norm(M, axis=1, keepdims=True)
+        panjang[panjang == 0] = 1
+        _CACHE_M.update(ref=templates, n=len(templates), M=M / panjang)
+    return _CACHE_M["M"]
+
+
+def _korelasi_maks(citra, M):
+    """Korelasi terbesar antara `citra` (42x24) dan semua template pada matriks M."""
+    if len(M) == 0:
+        return 0.0
+    a = citra.astype(np.float32).ravel()
+    a -= a.mean()
+    panjang = float(np.linalg.norm(a))
+    return float((M @ a).max() / panjang) if panjang else 0.0
+
+
+def segmentasi_berlabel(gray, n_karakter):
+    """Khusus dataset: label memberi tahu jumlah karakter, jadi pilih deretan yang jumlahnya pas.
+
+    Dipakai sebagai cadangan kalau segmentasi biasa (yang memakai template font) tidak menemukan
+    deretan karakter. Hasil: (citra biner, kotak) atau (None, []).
+    """
+    blok = max(15, gray.shape[0] // 3) | 1
+    pilihan = []
+    for jenis in (cv2.THRESH_BINARY, cv2.THRESH_BINARY_INV):
+        pilihan.append(cv2.threshold(gray, 0, 255, jenis + cv2.THRESH_OTSU)[1])
+        geser = -10 if jenis == cv2.THRESH_BINARY else 10
+        pilihan.append(cv2.adaptiveThreshold(
+            gray, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C, jenis, blok, geser))
+    terbaik, tinggi_terbaik = (None, []), 0
+    for biner in pilihan:
+        label, semua = cari_baris(biner)
+        for baris in semua:
+            if len(baris) != n_karakter:
+                continue
+            tinggi = sum(c[3] for c in baris)  # deretan paling besar diutamakan
+            if tinggi > tinggi_terbaik:
+                bersih = np.zeros_like(biner)
+                for *_, i in baris:
+                    bersih[label == i] = 255
+                terbaik, tinggi_terbaik = (bersih, [c[:4] for c in baris]), tinggi
+    return terbaik
+
+
+def luruskan(biner, kotak):
+    """[TAMBAHAN, tidak ada di jurnal] Putar citra supaya deretan karakter mendatar.
+
+    Jurnal (hal. 23-24) menyebut plat harus tegak lurus kamera dan menyarankan projective
+    transformation untuk plat miring; ini versi sederhananya (rotasi mengikuti garis karakter).
+    """
     if len(kotak) < 3:
         return biner, kotak
     tengah = [(x + w / 2, y + h / 2) for x, y, w, h in kotak]
@@ -258,7 +343,7 @@ def luruskan(biner, kotak, templates):
     matriks = cv2.getRotationMatrix2D((W / 2, H / 2), sudut, 1)
     putar = cv2.warpAffine(biner, matriks, (W, H), flags=cv2.INTER_LINEAR)
     putar = cv2.threshold(putar, 127, 255, cv2.THRESH_BINARY)[1]
-    label, semua = cari_baris(putar)
+    _, semua = cari_baris(putar)
     if not semua:
         return biner, kotak
     baris = max(semua, key=len)
@@ -268,8 +353,12 @@ def luruskan(biner, kotak, templates):
 
 
 def tegakkan(biner, kotak):
-    """Potong tiap karakter dan hilangkan kemiringan hurufnya (akibat sudut kamera)."""
-    potongan = [biner[y:y + h, x:x + w] for x, y, w, h in kotak]
+    """[Langkah 3.1 + TAMBAHAN] Potong (segmentasi) tiap karakter dan hilangkan kemiringan hurufnya.
+
+    Memisahkan karakter berdasarkan kotak hasil pelabelan (langkah 3.1). Koreksi geser (shear)
+    kemiringan huruf akibat sudut kamera adalah tambahan di luar jurnal.
+    """
+    potongan = [biner[y:y + h, x:x + w] for x, y, w, h in kotak]  # crop per karakter
 
     def geser(citra, s):
         h, w = citra.shape
@@ -284,8 +373,166 @@ def tegakkan(biner, kotak):
     return [geser(p, terbaik) for p in potongan]
 
 
+# ---------------------------------------------------------------- TEMPLATE 2: DATASET
+def _baca_gray(path):
+    """Baca foto sebagai grayscale (aman untuk path Windows dengan spasi/unicode)."""
+    data = np.fromfile(str(path), dtype=np.uint8)
+    return cv2.imdecode(data, cv2.IMREAD_GRAYSCALE) if data.size else None
+
+
+def _baca_label():
+    """Baca CSV label -> daftar (nama file tanpa ekstensi, teks plat huruf besar tanpa spasi)."""
+    with open(DATASET_CSV, newline="", encoding="utf-8-sig") as f:
+        baris = list(csv.reader(f))
+    if len(baris) < 2:
+        return []
+    kepala = baris[0]
+
+    def pilih(kunci):
+        for k in kepala:
+            if any(s in k.lower() for s in kunci):
+                return k
+        return None
+
+    kf = KOLOM_FILE or pilih(["file", "image", "img", "path", "foto", "name"]) or kepala[0]
+    kp = KOLOM_PLAT or pilih(["plate", "plat", "text", "nomor", "label"]) or kepala[-1]
+    print(f"[dataset] kolom file: {kf} | kolom plat: {kp}")
+    i_f, i_p = kepala.index(kf), kepala.index(kp)
+    hasil = []
+    for r in baris[1:]:
+        if len(r) <= max(i_f, i_p) or not r[i_p].strip():
+            continue
+        hasil.append((Path(r[i_f].replace("\\", "/")).stem, "".join(r[i_p].upper().split())))
+    return hasil
+
+
+def bangun_template_dataset(templates_font, lapor=print):
+    """Segmentasi foto dataset; jika jumlah karakter = panjang label, simpan tiap karakter
+    (ukuran 42x24) ke folder template dataset dengan nama <KARAKTER>_<no>.png."""
+    if not (DATASET_DIR.exists() and DATASET_CSV.exists()):
+        print(f"[dataset] folder/CSV tidak ditemukan:\n  {DATASET_DIR}\n  {DATASET_CSV}")
+        return 0
+    foto = {p.stem: p for p in DATASET_DIR.rglob("*") if p.suffix.lower() in EKSTENSI_FOTO}
+    label = _baca_label()
+    FOLDER_TEMPLATE_DATASET.mkdir(exist_ok=True)
+    for lama in FOLDER_TEMPLATE_DATASET.glob("*.png"):
+        lama.unlink()
+    jumlah = dict.fromkeys(KARAKTER, 0)
+    # ---- diagnosis awal: apakah nama file di CSV cocok dengan foto di folder? ----
+    cocok = sum(1 for nama, _ in label if nama in foto)
+    print(f"[dataset] foto di folder: {len(foto)} | baris label: {len(label)} | label yang punya foto: {cocok}")
+    if cocok == 0:
+        print("[dataset] TIDAK ADA nama di CSV yang cocok dengan foto. Contoh nama CSV:",
+              [n for n, _ in label[:3]], "| contoh nama foto:", list(foto)[:3])
+        print("          -> periksa KOLOM_FILE (kolom nama file) dan DATASET_DIR.")
+        return 0
+
+    dipakai = proses = cadangan = 0
+    t0 = time.time()
+    gagal ={"label_tidak_valid": 0, "foto_tidak_terbaca": 0, "jumlah_karakter_beda": 0}
+    contoh_tolak = []
+    debug = FOLDER / "debug_dataset"
+    for n, (nama, plat) in enumerate(label, 1):
+        if n % 10 == 0:
+            lapor(f"Membangun template dataset {n}/{len(label)}")
+        if proses >= MAKS_FOTO_DATASET:
+            break
+        if nama not in foto:
+            continue
+        if not plat.isalnum():
+            gagal["label_tidak_valid"] += 1
+            continue
+        if all(jumlah.get(c, MAKS_PER_KARAKTER) >= MAKS_PER_KARAKTER for c in plat):
+            continue
+        gray = _baca_gray(foto[nama])
+        if gray is None:
+            gagal["foto_tidak_terbaca"] += 1
+            continue
+        proses += 1
+        if proses % 10 == 0:
+            print(f"[dataset] {proses} foto diproses ({time.time() - t0:.0f} dtk), dipakai {dipakai}")
+        if gray.shape[1] > LEBAR_MAKS_DATASET:  # foto besar diperkecil: jauh lebih cepat
+            s = LEBAR_MAKS_DATASET / gray.shape[1]
+            gray = cv2.resize(gray, None, fx=s, fy=s, interpolation=cv2.INTER_AREA)
+        gray = cv2.GaussianBlur(gray, (3, 3), 0)
+        biner, kotak = segmentasi(gray, templates_font)
+        biner, kotak = luruskan(biner, kotak)
+        if len(kotak) != len(plat):  # cadangan: pilih deretan yang jumlahnya sama dengan label
+            b2, k2 = segmentasi_berlabel(gray, len(plat))
+            if len(k2) == len(plat):
+                biner, kotak = luruskan(b2, k2)
+                cadangan += 1
+        if len(kotak) != len(plat):  # tetap tidak cocok -> jangan dipakai
+            gagal["jumlah_karakter_beda"] += 1
+            if len(contoh_tolak) < 5:
+                contoh_tolak.append((nama, plat, len(kotak)))
+                debug.mkdir(exist_ok=True)
+                cv2.imwrite(str(debug / f"{nama}_otsu.png"),
+                            cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)[1])
+            continue
+        dipakai += 1
+        for c, asli in zip(plat, tegakkan(biner, kotak)):
+            if c in jumlah and jumlah[c] < MAKS_PER_KARAKTER:
+                jumlah[c] += 1
+                cv2.imwrite(str(FOLDER_TEMPLATE_DATASET / f"{c}_{jumlah[c]:03d}.png"), normalisasi(asli))
+    total = sum(jumlah.values())
+    print(f"[dataset] foto diproses: {proses} | dipakai: {dipakai} (dengan segmentasi cadangan: {cadangan})")
+    print(f"[dataset] ditolak: {gagal}")
+    for nama, plat, ditemukan in contoh_tolak:
+        print(f"          contoh ditolak: {nama} label={plat} ({len(plat)} karakter), terdeteksi {ditemukan}")
+    if contoh_tolak:
+        print(f"          citra biner contoh ditolak disimpan di: {debug}")
+    print(f"[dataset] template tersimpan: {total} | karakter tanpa template: "
+          + ("".join(c for c in KARAKTER if jumlah[c] == 0) or "-"))
+    return total
+
+
+def muat_template_dataset(templates_font, paksa=False, lapor=print):
+    """Muat template dataset dari folder; bangun dulu jika folder kosong atau paksa=True."""
+    berkas = sorted(FOLDER_TEMPLATE_DATASET.glob("*.png")) if FOLDER_TEMPLATE_DATASET.exists() else []
+    if paksa or not berkas:
+        bangun_template_dataset(templates_font, lapor)
+        berkas = sorted(FOLDER_TEMPLATE_DATASET.glob("*.png"))
+    data = []
+    for f in berkas:
+        gray = _baca_gray(f)
+        if gray is None or f.stem[0].upper() not in KARAKTER:
+            continue
+        data.append((f.stem[0].upper(), cv2.threshold(gray, 127, 255, cv2.THRESH_BINARY)[1]))
+    return data
+
+
+# ---------------------------------------------------------------- pencocokan dua sumber
+def saring(templates, hanya_angka):
+    """Pilih template angka saja (hanya_angka=True) atau huruf saja (False), sesuai format plat
+    huruf - angka - huruf (jurnal hal. 21), agar O/0 dan B/8 tidak tertukar."""
+    return [t for t in templates if t[0].isdigit() == hanya_angka]
+
+
+def cocokkan_karakter(karakter, tmpl_dataset, tmpl_font):
+    """[Langkah 3.3 dan 3.4] Cocokkan SATU karakter ke dua basis data template secara bertahap.
+
+    Tahap 1: jalankan template_matching() (flowchart Gambar 5) ke template DATASET.
+             Jika korelasi terbaik >= AMBANG_DATASET (0,8) -> hasil dataset dipakai.
+    Tahap 2: jika korelasi < 0,8 (template dataset kurang cocok), jalankan template_matching()
+             (flowchart Gambar 5 lagi) ke template FONT FE-Schrift dan pakai hasilnya.
+    [TAMBAHAN] jurnal hanya memakai satu basis data; aturan dua tahap ini dari desain program ini.
+    Keluaran: (karakter, nilai korelasi, sumber template "dataset" atau "font").
+    """
+    if tmpl_dataset:
+        huruf, nilai = template_matching(karakter, tmpl_dataset)
+        if nilai >= AMBANG_DATASET:
+            return huruf, nilai, "dataset"
+    huruf, nilai = template_matching(karakter, tmpl_font)
+    return huruf, nilai, "font"
+
+
 def koreksi(huruf, citra):
-    """Periksa ciri bentuk untuk pasangan yang sering tertukar: 6/8/9, A/D dan O/Q."""
+    """[TAMBAHAN, tidak ada di jurnal] Periksa ciri bentuk untuk pasangan yang sering tertukar.
+
+    Dilakukan SETELAH template matching, hanya untuk 6/8/9, A/D dan O/Q (jurnal hal. 21 mencatat
+    kelemahan template matching pada karakter yang mirip, mis. W dan U).
+    """
     y, x = np.nonzero(citra > 127)
     if len(x) == 0:
         return huruf
@@ -313,7 +560,12 @@ def koreksi(huruf, citra):
 
 
 def kelompokkan(kotak):
-    """Pisahkan jadi huruf depan, angka, huruf belakang berdasarkan jarak spasi."""
+    """Pisahkan karakter jadi 3 bagian: huruf awal, angka, huruf akhir (berdasarkan jarak spasi).
+
+    Jurnal (hal. 21): citra dibagi tiga bagian supaya karakter huruf awal dan akhir hanya
+    dibandingkan dengan template huruf, dan bagian angka hanya dengan template angka
+    (mengurangi tertukarnya '0' dengan 'O'). Pemisahan template dilakukan oleh saring().
+    """
     grup = [[], [], []]
     nomor = 0
     for i, (x, y, w, h) in enumerate(kotak):
@@ -326,6 +578,7 @@ def kelompokkan(kotak):
 
 
 def potong_grup(citra, grup):
+    """Crop satu kelompok karakter (untuk ditampilkan di GUI)."""
     if not grup:
         return None
     x1, y1 = min(k[0] for k in grup), min(k[1] for k in grup)
@@ -335,7 +588,7 @@ def potong_grup(citra, grup):
 
 
 def area_kotak(frame):
-    """Area yang dibaca: hampir selebar layar, supaya plat tidak terpotong."""
+    """Area yang dibaca (crop ROI): hampir selebar layar, supaya plat tidak terpotong."""
     H, W = frame.shape[:2]
     w = int(W * 0.96)
     h = min(int(w * 0.45), H)
@@ -356,19 +609,45 @@ def gambar_bidikan(frame):
         cv2.line(frame, (cx, cy), (cx, cy + dy * pjg), (0, 255, 0), tebal, cv2.LINE_AA)
 
 
+def buka_kamera(sumber):
+    """Buka kamera dengan beberapa cara (DirectShow, Media Foundation, bawaan).
+
+    Jika nomor kamera tidak bisa dibuka, coba nomor 0-3. Hasil: (objek kamera, nomor) atau (None, None).
+    """
+    if isinstance(sumber, int):
+        kandidat = list(dict.fromkeys([sumber, 0, 1, 2, 3]))
+        backend = [cv2.CAP_DSHOW, cv2.CAP_MSMF, cv2.CAP_ANY]
+    else:  # alamat DroidCam / file video
+        kandidat, backend = [sumber], [cv2.CAP_ANY]
+    for nomor in kandidat:
+        for b in backend:
+            kam = cv2.VideoCapture(nomor, b)
+            if kam.isOpened():
+                for _ in range(10):  # beberapa kamera butuh beberapa frame untuk "pemanasan"
+                    ok, _frame = kam.read()
+                    if ok:
+                        print(f"[kamera] terbuka: nomor {nomor}, backend {b}")
+                        return kam, nomor
+                    time.sleep(0.1)
+            kam.release()
+    return None, None
+
+
 def simpan(roi, hasil):
+    """Simpan gambar capture, tiap karakter, dan teks hasil ke folder hasil_deteksi."""
     FOLDER_HASIL.mkdir(exist_ok=True)
     nama = "kamera_" + time.strftime("%Y%m%d_%H%M%S")
     cv2.imwrite(str(FOLDER_HASIL / f"{nama}.png"), roi)
     baris = []
-    for i, (citra, huruf, nilai) in enumerate(hasil, 1):
+    for i, (citra, huruf, nilai, sumber) in enumerate(hasil, 1):
         cv2.imwrite(str(FOLDER_HASIL / f"{nama}_karakter{i}_{huruf}.png"), citra)
-        baris.append(f"Karakter {i}: {huruf}  (korelasi = {nilai:.3f})")
-    baris.append("Plat terdeteksi: " + "".join(h for _, h, _ in hasil))
+        baris.append(f"Karakter {i}: {huruf}  (korelasi = {nilai:.3f}, template {sumber})")
+    baris.append("Plat terdeteksi: " + "".join(h for _, h, _, _ in hasil))
     (FOLDER_HASIL / f"{nama}_hasil.txt").write_text("\n".join(baris) + "\n", encoding="utf-8")
     print("\n".join(baris))
 
 
+# ---------------------------------------------------------------- GUI
 class Aplikasi:
     """Tampilan GUI mengikuti Gambar 11 pada jurnal.
 
@@ -381,12 +660,13 @@ class Aplikasi:
             5: (24, 275, 78, 90), 6: (110, 275, 78, 90), 7: (196, 275, 78, 90),
             8: (24, 385, 250, 190)}
 
-    def __init__(self, jendela, nomor_kamera):
+    def __init__(self, jendela, nomor_kamera, berkas_font, bangun=False):
         print("[1] membuat jendela")
         self.jendela = jendela
-        jendela.title("Plate Recognition - versi 6")
+        jendela.title("Plate Recognition - versi 7")
         jendela.geometry("953x633")
         jendela.minsize(480, 320)
+        jendela.state("zoomed") if sys.platform.startswith("win") else None
         self.kanvas = tk.Canvas(jendela, bg="#d8ecc8", highlightthickness=0)
         self.kanvas.pack(fill="both", expand=True)
         self.skala, self.ox, self.oy = 1.0, 0.0, 0.0
@@ -407,12 +687,13 @@ class Aplikasi:
         # tombol di bawah kotak kamera
         self.tombol("Start", 400, 455, 100, 50, self.capture)
         self.tombol("Exit", 540, 455, 100, 50, self.keluar)
+        self.tombol("template matching", 400, 515, 240, 36, self.cocokkan)
 
         # kanan atas: dua kotak Timer dan Status
         self.label(760, 50, 175, 20, "Timer", ("Arial", 9, "bold"))
         self.teks_timer = self.label(760, 72, 175, 45, "0", ("Arial", 12))
         self.label(760, 130, 175, 20, "Status", ("Arial", 9, "bold"))
-        self.teks_status = self.label(760, 152, 175, 45, "0", ("Arial", 12))
+        self.teks_status = self.label(760, 152, 175, 45, "0", ("Arial", 11))
 
         # kanan bawah: hasil plat
         self.label(760, 440, 175, 24, "Hasil", ("Arial", 11, "bold"))
@@ -429,26 +710,77 @@ class Aplikasi:
         self.kamera = None
         self.jadwal = None
 
-        # tampilkan jendela dulu, baru muat template dan buka kamera
-        self.teks_status.config(text="Memuat template...")
-        jendela.update()
-        print("[2] memuat template")
-        self.templates = muat_template()
+        self.tmpl_font, self.tmpl_dataset = [], []
+        self.siap = False          # True setelah template FONT siap (tombol sudah bisa dipakai)
+        self.selesai = False       # True setelah template DATASET juga selesai dimuat
+        self.pesan = "Membuka kamera..."
+        self._pesan_tampil = None
+        self.gagal_baca = 0
+        self.jadwal2 = None
 
-        self.teks_status.config(text="Membuka kamera...")
-        jendela.update()
-        print("[3] membuka kamera", nomor_kamera)
-        if isinstance(nomor_kamera, int):
-            self.kamera = cv2.VideoCapture(nomor_kamera, cv2.CAP_DSHOW)  # lebih cepat di Windows
-        else:
-            self.kamera = cv2.VideoCapture(nomor_kamera)
-        if not self.kamera.isOpened():
-            messagebox.showerror("Kamera", f"Kamera {nomor_kamera} tidak bisa dibuka.")
-
-        print("[4] siap")
-        self.teks_status.config(text="Siap")
+        # 1) tampilkan jendela dan buka KAMERA dulu supaya video langsung jalan
+        self.teks_status.config(text=self.pesan)
         self.susun()
+        jendela.update()
+        print("[2] membuka kamera", nomor_kamera)
+        self.kamera, dipakai = buka_kamera(nomor_kamera)
+        if self.kamera is None:
+            print("[2] kamera GAGAL dibuka")
+            messagebox.showerror(
+                "Kamera",
+                f"Kamera {nomor_kamera} tidak bisa dibuka.\n\n"
+                "Periksa: (1) kamera tidak sedang dipakai aplikasi lain (Zoom, Teams, browser),\n"
+                "(2) Windows Settings > Privacy > Camera: izinkan aplikasi desktop,\n"
+                "(3) coba nomor lain: python run.py 1\n"
+                "(4) untuk HP: pakai alamat DroidCam, mis. http://192.168.1.5:4747/video")
+        elif dipakai != nomor_kamera:
+            print(f"[2] nomor {nomor_kamera} gagal, memakai kamera nomor {dipakai}")
         self.perbarui_video()
+
+        # 2) template dimuat di latar belakang (membangun template dataset bisa lama)
+        print("[3] memuat template di latar belakang")
+        threading.Thread(target=self._muat_template, args=(berkas_font, bangun), daemon=True).start()
+        self._pantau_template()
+
+    def _set_pesan(self, teks):
+        self.pesan = teks
+
+    def _muat_template(self, berkas_font, bangun):
+        """Dijalankan di thread terpisah: muat template font, lalu template dataset.
+
+        Template font cepat, jadi tombol Start dan template matching langsung bisa dipakai (hanya
+        template font dulu). Template dataset boleh lebih lama; begitu selesai, otomatis dipakai
+        lebih dulu (dataset, lalu font jika korelasi < 0,8).
+        """
+        try:
+            self.pesan = "Memuat template font..."
+            print("[3] template font FE-Schrift:", berkas_font)
+            font = muat_template_font(berkas_font, paksa=bangun)
+            if not font:
+                raise RuntimeError("Template font KOSONG: font tidak punya karakter A-Z/0-9 atau gagal "
+                                   f"dirender. Periksa isi folder {FOLDER_TEMPLATE_FONT}")
+            self.tmpl_font = font
+            self.siap = True
+            self.pesan = f"Font siap ({len(font)} template), memuat dataset..."
+            print(f"[3] template font siap: {len(font)} template")
+            ds = muat_template_dataset(font, paksa=bangun, lapor=self._set_pesan)
+            self.tmpl_dataset = ds
+            print(f"[4] siap: dataset {len(ds)} template | font {len(font)} template")
+            self.pesan = f"Siap (dataset {len(ds)}, font {len(font)})"
+            self.selesai = True
+        except Exception:
+            traceback.print_exc()
+            self.pesan = "Gagal memuat template (lihat konsol)"
+
+    def _pantau_template(self):
+        """Tampilkan kemajuan pemuatan template: judul jendela (selalu) dan kotak Status (hasil akhir)."""
+        if self.pesan != self._pesan_tampil:
+            self._pesan_tampil = self.pesan
+            self.jendela.title("Plate Recognition - " + self.pesan)
+            if self.pesan.startswith(("Siap", "Gagal", "Font siap")):
+                self.teks_status.config(text=self.pesan)
+        if not self.selesai and not self.pesan.startswith("Gagal"):
+            self.jadwal2 = self.jendela.after(200, self._pantau_template)
 
     def layar_penuh(self, nyala=None):
         self.penuh = (not self.penuh) if nyala is None else bool(nyala)
@@ -492,14 +824,18 @@ class Aplikasi:
             self.tampil(no, citra)
 
     def label(self, x, y, w, h, teks, font=("Arial", 9), warna="black"):
-        lbl = tk.Label(self.kanvas, text=teks, font=font, fg=warna, bg="#f0f0f0")
+        """Buat teks pada kanvas. Mengembalikan label supaya isinya bisa diubah."""
+        lbl = tk.Label(self.kanvas, text=teks, font=font, fg=warna, bg="#fffbe3")
         id_ = self.kanvas.create_window(x, y, window=lbl, anchor="nw", width=w, height=h)
         self.elemen.append(("win", id_, (x, y, w, h), lbl, font))
         return lbl
 
     def tombol(self, teks, x, y, w, h, perintah):
-        font = ("Arial", 9)
-        btn = tk.Button(self.kanvas, text=teks, font=font, command=perintah)
+        """Buat tombol kuning pada kanvas."""
+        font = ("Arial", 10, "bold")
+        btn = tk.Button(self.kanvas, text=teks, font=font, command=perintah,
+                        bg="#ffd93b", fg="#4a3b00", activebackground="#ffe97a",
+                        relief="flat", cursor="hand2")
         id_ = self.kanvas.create_window(x, y, window=btn, anchor="nw", width=w, height=h)
         self.elemen.append(("win", id_, (x, y, w, h), btn, font))
 
@@ -519,25 +855,45 @@ class Aplikasi:
         self.kanvas.itemconfig(self.gambar[no], image=self.foto[no])
 
     def perbarui_video(self):
-        ok, frame = self.kamera.read()
+        """Baca satu frame kamera, gambar siku hijau, tampilkan; ulangi tiap 30 ms."""
+        ok, frame = self.kamera.read() if self.kamera is not None else (False, None)
         if ok:
-            self.frame = frame
-            layar = frame.copy()
+            self.gagal_baca = 0
+            self.frame = frame          # simpan untuk tombol Start
+            layar = frame.copy()        # salinan agar siku hijau tidak ikut tersimpan
             gambar_bidikan(layar)
             self.tampil(1, layar)
+        else:
+            self.gagal_baca += 1
+            if self.gagal_baca == 60 and self.siap:  # sekitar 2 detik tanpa gambar
+                self.teks_status.config(text="Kamera tidak mengirim gambar")
         self.jadwal = self.jendela.after(30, self.perbarui_video)
 
     def capture(self):
-        """Tombol Start: ambil gambar, pre-processing, dan segmentasi."""
+        """Tombol Start = Gambar 2 (Start -> file citra digital -> Pre-processing citra digital).
+
+        [Langkah 1] load gambar : frame terakhir dari kamera (jurnal: gambar dibaca real-time).
+        [Langkah 2] pre-processing citra digital:
+            2.1 krop bagian plat (ROI, area_kotak)
+            2.2 ubah RGB ke grayscale        ([TAMBAHAN] ditambah blur Gaussian 3x3 pengurang noise)
+            2.3 ubah grayscale ke biner      \\
+            2.4 hapus bagian bukan karakter   > dikerjakan segmentasi()
+            2.5 beri label tiap karakter     /
+        [Langkah 3.1] segmentasi karakter berdasarkan label.
+        Pengenalan karakter (kotak "Template Matching Correlation") dijalankan tombol berikutnya.
+        """
         if self.frame is None:
             self.teks_status.config(text="Tidak ada kamera")
+            return
+        if not self.tmpl_font:
+            self.teks_status.config(text="Template font belum siap, tunggu")
             return
         mulai = time.time()
         x, y, w, h = area_kotak(self.frame)
         roi = self.frame[y:y + h, x:x + w].copy()
         gray = cv2.GaussianBlur(cv2.cvtColor(roi, cv2.COLOR_BGR2GRAY), (3, 3), 0)
-        biner, kotak = segmentasi(gray, self.templates)
-        biner, kotak = luruskan(biner, kotak, self.templates)
+        biner, kotak = segmentasi(gray, self.tmpl_font)  # template font stabil untuk memilih deretan
+        biner, kotak = luruskan(biner, kotak)
         self.data = (roi, biner, kotak)
         FOLDER_HASIL.mkdir(exist_ok=True)  # untuk memeriksa kalau tidak terbaca
         cv2.imwrite(str(FOLDER_HASIL / "cek_capture.png"), roi)
@@ -548,49 +904,77 @@ class Aplikasi:
         self.tampil(8, potong_grup(biner, kotak))
         self.teks_plat.config(text="")
         self.teks_timer.config(text=f"{time.time() - mulai:.3f} detik")
-        if kotak:
-            self.cocokkan()  # langsung baca, tidak perlu menekan tombol lagi
-        else:
-            self.teks_status.config(text="Plat tidak terbaca")
+        # pengenalan dijalankan lewat tombol "template matching" (seperti paper)
+        self.teks_status.config(text="Segmentasi selesai" if kotak else "Plat tidak terbaca")
 
     def cocokkan(self):
-        """Tombol template matching: kenali setiap karakter hasil segmentasi."""
+        """Tombol template matching = Gambar 2, kotak "Template Matching Correlation" -> End.
+
+        [Langkah 3.2] tiap karakter hasil segmentasi di-resize 42 x 24 (normalisasi).
+        [Langkah 3.3 dan 3.4] tiap karakter dicocokkan SATU PER SATU (jurnal: proses Gambar 5 diulang
+            sebanyak jumlah label/karakter): dulu ke template dataset, jika korelasi < 0,8 ke template font.
+        [Langkah 4] nomor plat teridentifikasi: karakter hasil tiap pencocokan digabung menjadi string.
+        [Langkah 5] nomor ditampilkan pada GUI (kotak "Hasil") dan disimpan oleh simpan().
+        """
+        if not self.siap:
+            self.teks_status.config(text="Template font belum siap, tunggu")
+            return
         if not self.data or not self.data[2]:
             self.teks_status.config(text="Tekan Start dulu")
             return
         mulai = time.time()
         roi, biner, kotak = self.data
-        hasil = []
-        grup = kelompokkan(kotak)
-        tegak = iter(tegakkan(biner, kotak))
+        hasil = []  # (citra karakter, huruf, korelasi, sumber template)
+        grup = kelompokkan(kotak)             # huruf depan, angka, huruf belakang
+        tegak = iter(tegakkan(biner, kotak))  # crop tiap karakter + koreksi kemiringan
         for nomor, isi in enumerate(grup):
-            pilihan = self.templates
-            if all(grup):  # format plat: huruf - angka - huruf (membedakan O/0, B/8)
-                pilihan = [t for t in pilihan if t[0].isdigit() == (nomor == 1)]
+            ds, ft = self.tmpl_dataset, self.tmpl_font
+            if all(grup):  # format plat: huruf - angka - huruf
+                ds, ft = saring(ds, nomor == 1), saring(ft, nomor == 1)
             for _ in isi:
                 asli = next(tegak)
-                karakter = normalisasi(asli)
-                huruf, nilai = template_matching(karakter, pilihan)
-                hasil.append((karakter, koreksi(huruf, asli), nilai))
-        teks = "".join(huruf for _, huruf, _ in hasil)
+                karakter = normalisasi(asli)  # ubah ke 42x24
+                huruf, nilai, sumber = cocokkan_karakter(karakter, ds, ft)
+                hasil.append((karakter, koreksi(huruf, asli), nilai, sumber))
+        teks = "".join(h for _, h, _, _ in hasil)
+        rata = sum(n for _, _, n, _ in hasil) / len(hasil)
+        dari_ds = sum(1 for *_, s in hasil if s == "dataset")
         self.teks_plat.config(text=teks)
         self.teks_timer.config(text=f"{time.time() - mulai:.3f} detik")
-        self.teks_status.config(text="Selesai")
+        self.teks_status.config(text=f"Selesai r={rata:.2f} (dataset {dari_ds}, font {len(hasil) - dari_ds})")
         simpan(roi, hasil)
 
     def keluar(self):
-        self.jendela.after_cancel(self.jadwal)
-        self.kamera.release()
+        for id_ in (self.jadwal, self.jadwal2):
+            if id_:
+                self.jendela.after_cancel(id_)
+        if self.kamera is not None:
+            self.kamera.release()
         self.jendela.destroy()
 
 
 def main():
-    sumber = sys.argv[1] if len(sys.argv) > 1 else SUMBER_KAMERA
+    argumen = sys.argv[1:]
+    bangun = "--bangun" in argumen
+    posisi = [a for a in argumen if not a.startswith("--")]
+    sumber = posisi[0] if posisi else SUMBER_KAMERA
     if str(sumber).isdigit():
         sumber = int(sumber)  # nomor kamera; selain angka dianggap alamat DroidCam
+
+    berkas_font = cari_font(argumen)
+    if berkas_font is None:
+        pesan = ("File font FE-Schrift tidak ditemukan.\n\nLetakkan file .ttf/.otf FE-Schrift di folder "
+                 f"program:\n{FOLDER}\natau jalankan dengan  --font=D:\\lokasi\\FE-Schrift.ttf")
+        print(pesan)
+        akar = tk.Tk()
+        akar.withdraw()
+        messagebox.showerror("Font tidak ditemukan", pesan)
+        return
+
     jendela = tk.Tk()          # buat jendela utama Tkinter
-    Aplikasi(jendela, sumber)
+    Aplikasi(jendela, sumber, berkas_font, bangun)
     jendela.mainloop()
+
 
 if __name__ == "__main__":
     main()

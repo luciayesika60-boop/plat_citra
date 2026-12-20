@@ -1,3 +1,0 @@
-Karakter 1: Q  (korelasi = 0.881)
-Karakter 2: 8  (korelasi = 0.856)
-Plat terdeteksi: Q8

@@ -1,0 +1,8 @@
+Karakter 1: D  (korelasi = 0.935, template dataset)
+Karakter 2: 5  (korelasi = 0.922, template dataset)
+Karakter 3: 5  (korelasi = 0.929, template dataset)
+Karakter 4: 5  (korelasi = 0.951, template dataset)
+Karakter 5: 5  (korelasi = 0.949, template dataset)
+Karakter 6: D  (korelasi = 0.956, template dataset)
+Karakter 7: R  (korelasi = 0.860, template dataset)
+Plat terdeteksi: D5555DR

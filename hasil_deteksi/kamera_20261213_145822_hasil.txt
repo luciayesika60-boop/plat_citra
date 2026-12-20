@@ -1,8 +1,0 @@
-Karakter 1: D  (korelasi = 0.471)
-Karakter 2: R  (korelasi = 0.299)
-Karakter 3: 5  (korelasi = 0.325)
-Karakter 4: I  (korelasi = 0.444)
-Karakter 5: F  (korelasi = 0.374)
-Karakter 6: I  (korelasi = 0.744)
-Karakter 7: H  (korelasi = 0.518)
-Plat terdeteksi: DR5IFIH

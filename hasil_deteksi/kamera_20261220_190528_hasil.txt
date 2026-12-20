@@ -1,0 +1,9 @@
+Karakter 1: B  (korelasi = 0.971, template dataset)
+Karakter 2: L  (korelasi = 0.979, template dataset)
+Karakter 3: 4  (korelasi = 0.961, template dataset)
+Karakter 4: 0  (korelasi = 0.981, template dataset)
+Karakter 5: 9  (korelasi = 0.939, template dataset)
+Karakter 6: 0  (korelasi = 0.970, template dataset)
+Karakter 7: A  (korelasi = 0.873, template dataset)
+Karakter 8: S  (korelasi = 0.803, template dataset)
+Plat terdeteksi: BL4090AS

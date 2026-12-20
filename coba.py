@@ -237,7 +237,7 @@ def buka_kamera():
     if not template:
         raise SystemExit("Template belum terbentuk.")
 
-    kamera = cv2.VideoCapture(0)          # ganti 1 kalau memakai webcam tambahan
+    kamera = cv2.VideoCapture(1)          # ganti 1 kalau memakai webcam tambahan
     if not kamera.isOpened():
         raise SystemExit("Kamera tidak bisa dibuka.")
 

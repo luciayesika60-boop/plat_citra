@@ -1,0 +1,9 @@
+Karakter 1: D  (korelasi = 0.474)
+Karakter 2: R  (korelasi = 0.311)
+Karakter 3: 5  (korelasi = 0.327)
+Karakter 4: I  (korelasi = 0.437)
+Karakter 5: F  (korelasi = 0.374)
+Karakter 6: I  (korelasi = 0.725)
+Karakter 7: U  (korelasi = 0.396)
+Karakter 8: D  (korelasi = 0.602)
+Plat terdeteksi: DR5IFIUD

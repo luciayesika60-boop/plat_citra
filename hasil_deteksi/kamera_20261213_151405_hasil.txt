@@ -1,0 +1,3 @@
+Karakter 1: I  (korelasi = 0.567)
+Karakter 2: I  (korelasi = 0.755)
+Plat terdeteksi: II

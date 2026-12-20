@@ -1,0 +1,8 @@
+Karakter 1: F  (korelasi = 0.761)
+Karakter 2: 6  (korelasi = 0.758)
+Karakter 3: 7  (korelasi = 0.868)
+Karakter 4: 9  (korelasi = 0.769)
+Karakter 5: 7  (korelasi = 0.868)
+Karakter 6: G  (korelasi = 0.724)
+Karakter 7: B  (korelasi = 0.774)
+Plat terdeteksi: F6797GB

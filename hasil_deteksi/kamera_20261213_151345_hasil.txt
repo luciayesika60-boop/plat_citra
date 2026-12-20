@@ -1,0 +1,9 @@
+Karakter 1: A  (korelasi = 0.822)
+Karakter 2: B  (korelasi = 0.809)
+Karakter 3: 6  (korelasi = 0.806)
+Karakter 4: 7  (korelasi = 0.798)
+Karakter 5: 6  (korelasi = 0.824)
+Karakter 6: 1  (korelasi = 0.550)
+Karakter 7: Q  (korelasi = 0.822)
+Karakter 8: A  (korelasi = 0.596)
+Plat terdeteksi: AB6761QA

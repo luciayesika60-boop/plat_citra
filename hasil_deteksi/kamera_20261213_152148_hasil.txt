@@ -1,0 +1,9 @@
+Karakter 1: K  (korelasi = 0.822)
+Karakter 2: H  (korelasi = 0.894)
+Karakter 3: 4  (korelasi = 0.513)
+Karakter 4: 4  (korelasi = 0.521)
+Karakter 5: 4  (korelasi = 0.557)
+Karakter 6: N  (korelasi = 0.669)
+Karakter 7: O  (korelasi = 0.655)
+Karakter 8: I  (korelasi = 0.483)
+Plat terdeteksi: KH444NOI

@@ -648,8 +648,13 @@ class Aplikasi:
         self.label(760, 50, 175, 20, "Timer", ("Arial", 9, "bold"))
         self.teks_timer = self.label(760, 72, 175, 45, "0", ("Arial", 12))
         self.label(760, 130, 175, 20, "Status", ("Arial", 9, "bold"))
-        self.teks_status = self.label(760, 152, 175, 45, "0", ("Arial", 11))
+        self.teks_status = self.label(760, 152, 175, 55, "0", ("Arial", 10))
 
+        self.teks_status.config(
+            wraplength=165,
+            justify="center",
+            anchor="center"
+)
         self.label(760, 440, 175, 24, "Hasil", ("Arial", 11, "bold"))
         self.teks_plat = self.label(760, 468, 175, 90, "", ("Arial", 20, "bold"), "#2e6b2f")
 
@@ -850,8 +855,8 @@ class Aplikasi:
         self.teks_plat.config(text=teks)
         self.teks_timer.config(text=f"{time.time() - mulai:.3f} detik")
         self.teks_status.config(
-            text=f"Selesai r={rata:.2f} (dataset {dari_ds}, font {len(hasil) - dari_ds})")
-        simpan(roi, hasil)
+        text=f"Selesai\nKorelasi: {rata:.2f}\nDataset: {dari_ds} | Font: {len(hasil) - dari_ds}"
+)
 
     def keluar(self):
         """Tombol Exit: hentikan video, lepas kamera, tutup jendela."""

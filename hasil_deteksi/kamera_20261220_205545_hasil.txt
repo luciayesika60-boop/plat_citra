@@ -1,0 +1,8 @@
+Karakter 1: A  (korelasi = 0.970, template dataset)
+Karakter 2: B  (korelasi = 0.935, template dataset)
+Karakter 3: 6  (korelasi = 0.961, template dataset)
+Karakter 4: 3  (korelasi = 0.941, template dataset)
+Karakter 5: 6  (korelasi = 0.948, template dataset)
+Karakter 6: 2  (korelasi = 0.950, template dataset)
+Karakter 7: Y  (korelasi = 0.965, template dataset)
+Plat terdeteksi: AB6362Y

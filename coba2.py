@@ -379,9 +379,26 @@ def simpan(roi, hasil):
 class Aplikasi:
     """Tampilan GUI mengikuti Gambar 11 pada jurnal."""
 
-    # posisi (x, y, lebar, tinggi) tiap kotak gambar
-    # 1 = video kamera, 4 = hasil capture, 5-7 = huruf depan / angka / huruf belakang,
-    # 8 = hasil segmentasi
+    def gambar_kisi(self, event=None):
+        self.kanvas.delete("kisi")
+
+        lebar = self.kanvas.winfo_width()
+        tinggi = self.kanvas.winfo_height()
+
+        for x in range(0, lebar, 40):
+            self.kanvas.create_line(
+                x, 0, x, tinggi,
+                fill="#bddba8", tags="kisi"
+            )
+
+        for y in range(0, tinggi, 40):
+            self.kanvas.create_line(
+                0, y, lebar, y,
+                fill="#bddba8", tags="kisi"
+            )
+
+        self.kanvas.tag_lower("kisi")
+        
     AXES = {1: (300, 50, 440, 380), 4: (24, 50, 250, 200),
             5: (24, 275, 78, 90), 6: (110, 275, 78, 90), 7: (196, 275, 78, 90),
             8: (24, 385, 250, 190)}
@@ -419,17 +436,14 @@ class Aplikasi:
                                 highlightthickness=0)
         self.kanvas.pack(fill="both", expand=True)
 
-                # garis grid latar
-        for x in range(0, 953, 40):
-            self.kanvas.create_line(x, 0, x, 633, fill="#bddba8", tags="kisi")
-        for y in range(0, 633, 40):
-            self.kanvas.create_line(0, y, 953, y, fill="#bddba8", tags="kisi")
+       # garis grid latar
+        self.kanvas.bind("<Configure>", self.gambar_kisi)
 
         # ---------- hiasan (digambar dulu supaya di belakang kotak) ----------
-        self.daisy(850, 290, 30)
-        self.daisy(340, 570, 22)
-        self.daisy(700, 570, 20)
-        self.daisy(910, 600, 14, kelopak=10)
+        # self.daisy(850, 290, 30)
+        # self.daisy(340, 570, 22)
+        # self.daisy(700, 570, 20)
+        # self.daisy(910, 600, 14, kelopak=10)
 
         # ---------- judul dan kotak gambar ----------
         self.label(400, 10, 260, 28, "Plate Recognition", ("Arial", 13), "#2e6b2f")
@@ -462,9 +476,12 @@ class Aplikasi:
         self.kamera = cv2.VideoCapture(nomor_kamera)
         if not self.kamera.isOpened():
             messagebox.showerror("Kamera", f"Kamera {nomor_kamera} tidak bisa dibuka.")
-        self.templates = muat_template()  # basis data template A-Z, 0-9
-        jendela.protocol("WM_DELETE_WINDOW", self.keluar)  # tombol X = Exit
+        self.templates = muat_template()
+        jendela.protocol("WM_DELETE_WINDOW", self.keluar)
         self.perbarui_video()
+
+# Pusatkan seluruh tampilan setelah ukuran jendela terbentuk
+        jendela.after(200, self.pusatkan_tampilan)
 
     def label(self, x, y, w, h, teks, font=("Arial", 9), warna="black"):
         """Buat teks pada kanvas. Mengembalikan label supaya isinya bisa diubah."""
@@ -582,14 +599,36 @@ class Aplikasi:
         self.jendela.destroy()
 
 
+
+    def pusatkan_tampilan(self):
+        """Geser seluruh komponen GUI ke tengah layar."""
+        lebar = self.kanvas.winfo_width()
+        tinggi = self.kanvas.winfo_height()
+
+    # Ukuran rancangan awal GUI
+        lebar_awal = 953
+        tinggi_awal = 633
+
+    # Hitung jarak agar tampilan berada di tengah
+        geser_x = (lebar - lebar_awal) // 2
+        geser_y = (tinggi - tinggi_awal) // 2
+
+    # Geser seluruh komponen GUI
+        self.kanvas.move("all", geser_x, geser_y)
+
+    # Gambar ulang grid agar tetap memenuhi layar
+        self.gambar_kisi()
+    
 def main():
     sumber = sys.argv[1] if len(sys.argv) > 1 else SUMBER_KAMERA
     if str(sumber).isdigit():
-        sumber = int(sumber)  # nomor kamera; selain angka dianggap alamat DroidCam
-    jendela = tk.Tk()  # buat jendela utama Tkinter
+        sumber = int(sumber)
+
+    jendela = tk.Tk()
+    jendela.state("zoomed")  # Membuka jendela dalam kondisi maksimal
+
     Aplikasi(jendela, sumber)
     jendela.mainloop()
-
-
+    
 if __name__ == "__main__":
     main()

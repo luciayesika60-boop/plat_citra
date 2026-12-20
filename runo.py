@@ -35,7 +35,7 @@ from PIL import Image, ImageDraw, ImageFont
 SUMBER_KAMERA = 0
 
 # DATASET (foto plat + CSV label)
-DATASET_DIR = Path(r"D:\Kuliah Maody\Semester 5\pemroresan citra\New folder\plat_citra\dataset\dataset")
+DATASET_DIR = Path(r"D:\plat_citra\dataset\dataset")
 DATASET_CSV = DATASET_DIR.parent / "label (2).csv"
 KOLOM_FILE, KOLOM_PLAT = None, None   # isi nama kolom CSV bila tidak terdeteksi otomatis
 MAKS_PER_KARAKTER = 30                # jumlah template dataset per karakter
